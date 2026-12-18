@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS task_jobs;
+ALTER TABLE tasks DROP COLUMN IF EXISTS revision;

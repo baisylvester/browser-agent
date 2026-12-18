@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Browser Agent",
+  "description": "A local browser assistant with chat, voice, and reviewable website actions.",
+  "version": "0.1.0",
+  "minimum_chrome_version": "120",
+  "permissions": ["sidePanel", "activeTab", "scripting", "storage", "tabs"],
+  "host_permissions": ["http://127.0.0.1:4317/*", "http://localhost:4317/*"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "action": { "default_title": "Open Browser Agent" },
+  "commands": {
+    "stop-agent": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Stop browser agent execution"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:4317 ws://127.0.0.1:4317 http://localhost:4317 ws://localhost:4317"
+  }
+}

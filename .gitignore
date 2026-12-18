@@ -1,0 +1,9 @@
+node_modules/
+/extension/
+data/
+.env
+test-results/
+playwright-report/
+*.log
+work/
+*.bak-*

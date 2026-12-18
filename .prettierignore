@@ -1,0 +1,4 @@
+node_modules
+/extension
+data
+package-lock.json

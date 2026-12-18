@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Application workspace · Browser Agent Demo</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f2f4f2;
+        color: #17342d;
+        font:
+          16px/1.6 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1020px;
+        margin: 64px auto;
+        padding: 0 30px;
+      }
+      .eyebrow {
+        font-size: 12px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: #64786c;
+      }
+      h1 {
+        font-size: 48px;
+        letter-spacing: -2px;
+        line-height: 1.1;
+      }
+      p {
+        color: #60746a;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1.3fr;
+        gap: 60px;
+        margin-top: 36px;
+      }
+      form,
+      section {
+        background: white;
+        border: 1px solid #dbe5df;
+        border-radius: 18px;
+        padding: 30px;
+      }
+      label {
+        display: block;
+        margin: 0 0 20px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      input,
+      textarea {
+        display: block;
+        width: 100%;
+        margin-top: 8px;
+        padding: 12px;
+        border: 1px solid #cddbd2;
+        border-radius: 8px;
+        font: inherit;
+        color: #17342d;
+      }
+      textarea {
+        min-height: 110px;
+      }
+      button {
+        background: #17674e;
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        padding: 13px 20px;
+        font: 600 14px system-ui;
+        cursor: pointer;
+      }
+      #upload-status {
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      code {
+        background: #e7f1ea;
+        padding: 4px 7px;
+        border-radius: 5px;
+      }
+      #receipt {
+        margin-top: 24px;
+        border-left: 4px solid #287c58;
+        padding: 12px 20px;
+        background: #eaf6ec;
+      }
+      small {
+        color: #64786c;
+      }
+      @media (max-width: 700px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        h1 {
+          font-size: 36px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="eyebrow">Local evaluation website / 01</div>
+      <h1>Application workspace</h1>
+      <p>
+        A real form for testing the assistant's browser controls, file attachment, and verified
+        submission.
+      </p>
+      <div class="grid">
+        <div>
+          <h2>Let your assistant help.</h2>
+          <p>Open the extension, select a document if desired, and ask:</p>
+          <section>
+            Complete the demo application with name Alex Morgan and email alex@example.com, attach
+            my file, and submit.
+          </section>
+          <p>The agent will prepare the form and ask you to review file transfer and submission.</p>
+          <small
+            >Demo data stays on this local server. No external AI key is required for demo
+            mode.</small
+          >
+        </div>
+        <form id="application">
+          <label>Full name<input id="full-name" name="name" autocomplete="name" required /></label
+          ><label
+            >Email<input
+              id="email"
+              type="email"
+              name="email"
+              autocomplete="email"
+              required /></label
+          ><label
+            >Project description<textarea
+              id="description"
+              name="description"
+              required
+            ></textarea></label
+          ><label>Supporting document<input id="document" type="file" name="document" /></label>
+          <div id="upload-status" aria-live="polite">No document attached.</div>
+          <button type="submit">Submit application</button>
+          <div id="receipt" role="status" hidden></div>
+        </form>
+      </div>
+    </main>
+    <script>
+      if (new URL(location.href).searchParams.get('welcome') === '1') {
+        const link = document.createElement('a');
+        link.href = '/demo/next';
+        link.textContent = 'Continue to application';
+        document.querySelector('main').prepend(link);
+      }
+      let fileHash;
+      let uploading = false;
+      document.querySelector('#document').addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+        const status = document.querySelector('#upload-status');
+        if (!file) {
+          fileHash = undefined;
+          status.textContent = 'No document attached.';
+          return;
+        }
+        uploading = true;
+        status.textContent = 'Uploading document…';
+        try {
+          const response = await fetch('/demo/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: file,
+          });
+          if (!response.ok) throw new Error('Upload failed');
+          const result = await response.json();
+          fileHash = result.hash;
+          status.textContent =
+            'Attached: ' + file.name + ' · ' + result.received + ' bytes received';
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          uploading = false;
+        }
+      });
+      document.querySelector('#application').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (uploading) return;
+        const response = await fetch('/demo/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.querySelector('#full-name').value,
+            email: document.querySelector('#email').value,
+            description: document.querySelector('#description').value,
+            fileHash,
+          }),
+        });
+        const receipt = document.querySelector('#receipt');
+        receipt.hidden = false;
+        if (!response.ok) {
+          receipt.textContent = 'Submission failed. Review your fields.';
+          return;
+        }
+        const result = await response.json();
+        receipt.textContent = 'Submission received · Receipt ' + result.receipt;
+      });
+    </script>
+  </body>
+</html>
