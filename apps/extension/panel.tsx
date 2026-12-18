@@ -9,6 +9,7 @@ type State = {
   connected: boolean;
   task?: Task;
   boundTabId?: number;
+  visionEnabled?: boolean;
   error: string;
   files: AgentFile[];
   control: { owner: string };
@@ -263,6 +264,35 @@ function App() {
             ? `Bound to tab ${state.boundTabId}. Actions stay in this tab.`
             : 'Choose the website you want help with.'}
         </small>
+      </section>
+      <section className="card">
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={Boolean(state.visionEnabled)}
+            onChange={(e) => send({ type: 'vision', enabled: e.target.checked })}
+          />
+          See browser screen
+        </label>
+        <small>
+          {state.visionEnabled ? 'Vision on. ' : 'Vision off. '}
+          Captures the active bound website with each task step. Visible content is sent to your
+          configured model and saved in local task history. Requires an image-capable model.
+          Changing this setting pauses the task. Closing the panel turns capture off.
+        </small>
+        {state.visionEnabled && task?.snapshot.screenshot && (
+          <details>
+            <summary>Latest screen capture</summary>
+            <img
+              src={task.snapshot.screenshot.dataUrl}
+              alt="Latest bound website screen capture"
+              style={{ width: '100%', display: 'block' }}
+            />
+            <small>
+              Captured {new Date(task.snapshot.screenshot.capturedAt).toLocaleTimeString()}
+            </small>
+          </details>
+        )}
       </section>
       {(localError || state.error) && (
         <div className="error" role="alert">

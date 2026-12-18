@@ -9,6 +9,7 @@ import {
 import { actionPolicy, fingerprint } from '../../packages/policy.js';
 import { checkCommand, type ControlState } from '../../packages/controller.js';
 import { SERVER_PORT } from './config.js';
+import { captureScreen } from './vision.js';
 
 const SERVER = `ws://127.0.0.1:${SERVER_PORT}/device`;
 const ports = new Set<chrome.runtime.Port>();
@@ -20,6 +21,7 @@ let task: Task | undefined;
 let boundTabId: number | undefined;
 let armed = false;
 let busy = false;
+let visionEnabled = false;
 let error = '';
 let deviceId = '';
 /** Last event-stream seq processed; sent on connect so the backend replays only what was missed. */
@@ -45,6 +47,7 @@ function state() {
     connected: ready && !syncing,
     task,
     boundTabId,
+    visionEnabled,
     error,
     control,
     files: Array.from(files.values()).map(({ base64: _bytes, ...file }) => file),
@@ -160,7 +163,7 @@ async function restoreConnection(ws: WebSocket) {
     }
   }
 }
-async function observe(tabId = boundTabId): Promise<Snapshot> {
+async function observeDom(tabId = boundTabId): Promise<Snapshot> {
   if (tabId === undefined) throw new Error('Choose and bind a website tab.');
   const browserSessionId = await browserSession;
   try {
@@ -184,6 +187,16 @@ async function observe(tabId = boundTabId): Promise<Snapshot> {
       response?.error ?? 'Cannot inspect this website. Grant website access and try again.',
     );
   return response.snapshot;
+}
+async function observe(tabId = boundTabId, withVision = true): Promise<Snapshot> {
+  const intent = intentVersion;
+  const snapshot = await observeDom(tabId);
+  if (!visionEnabled || !withVision) return snapshot;
+  return captureScreen(
+    snapshot,
+    () => observeDom(tabId),
+    () => visionEnabled && ports.size > 0 && intent === intentVersion,
+  );
 }
 async function connect(token: string) {
   if (token.length < 24) throw new Error('Enter the local backend token (at least 24 characters).');
@@ -322,7 +335,7 @@ async function execute(command: Command) {
   try {
     if (!ports.size || !ready || !task || !armed)
       throw new Error('The panel is closed or execution is not armed.');
-    const snapshot = await observe(command.tabId);
+    const snapshot = await observe(command.tabId, false);
     const rejection = checkCommand(command, control, snapshot);
     if (rejection) throw new Error(rejection);
     const policy = actionPolicy(task.mode, snapshot, command.action);
@@ -401,7 +414,7 @@ async function execute(command: Command) {
         if (!response) throw transportError;
       }
       if (!response?.ok) throw new Error(response?.error ?? 'Website execution failed.');
-      after = response.snapshot;
+      after = visionEnabled ? await observe(command.tabId) : response.snapshot;
     }
     result = {
       commandId: command.id,
@@ -421,7 +434,10 @@ async function execute(command: Command) {
   } finally {
     busy = false;
   }
-  journal[command.id] = { ...journal[command.id], result };
+  // The durable backend has the image; avoid filling Chrome's local storage quota with pixels.
+  const journalResult = structuredClone(result);
+  if (journalResult.snapshot) delete journalResult.snapshot.screenshot;
+  journal[command.id] = { ...journal[command.id], result: journalResult };
   const entries = Object.entries(journal).slice(-40);
   await chrome.storage.local.set({ journal: Object.fromEntries(entries) });
   try {
@@ -434,13 +450,18 @@ async function execute(command: Command) {
 
 async function handle(message: any) {
   switch (message.type) {
+    case 'vision':
+      await stop('pause');
+      visionEnabled = Boolean(message.enabled);
+      publish();
+      break;
     case 'connect':
       await connect(String(message.token));
       break;
     case 'bind':
       if (task && !['COMPLETED', 'CANCELLED', 'FAILED'].includes(task.status))
         throw new Error('Cancel the current task before binding another tab.');
-      await observe(message.tabId);
+      await observe(message.tabId, false);
       boundTabId = message.tabId;
       publish();
       break;
@@ -556,7 +577,10 @@ chrome.runtime.onConnect.addListener((port) => {
   });
   port.onDisconnect.addListener(() => {
     ports.delete(port);
-    if (!ports.size) void stop('pause').catch(() => {});
+    if (!ports.size) {
+      visionEnabled = false;
+      void stop('pause').catch(() => {});
+    }
   });
 });
 chrome.commands.onCommand.addListener((command) => {

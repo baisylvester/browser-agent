@@ -1,15 +1,26 @@
 import { test, expect, chromium, type BrowserContext, type Page } from '@playwright/test';
-import { mkdtempSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 let context: BrowserContext;
 let panel: Page;
 let website: Page;
-test.beforeEach(async () => {
+test.beforeEach(async ({}, testInfo) => {
   const profiles = resolve('../../work/browser-profiles');
   mkdirSync(profiles, { recursive: true });
   const profile = mkdtempSync(`${profiles}/test-`);
-  const extension = resolve('../../work/e2e-extension');
+  let extension = resolve('../../work/e2e-extension');
+  if (testInfo.title.startsWith('screen vision')) {
+    // Headless Chrome cannot click the toolbar to grant activeTab. Grant capture access
+    // only to this disposable test build; the shipped manifest keeps activeTab access.
+    const visualExtension = resolve('../../work/e2e-vision-extension');
+    cpSync(extension, visualExtension, { recursive: true });
+    extension = visualExtension;
+    const path = resolve(extension, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(path, 'utf8'));
+    manifest.host_permissions.push('<all_urls>');
+    writeFileSync(path, JSON.stringify(manifest));
+  }
   context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
     headless: true,
@@ -29,6 +40,33 @@ test.beforeEach(async () => {
 });
 test.afterEach(async () => {
   await context?.close();
+});
+
+test('screen vision captures the website before and after actions and renders a real preview', async () => {
+  await panel.getByLabel('See browser screen').click();
+  await expect(panel.getByLabel('See browser screen')).toBeChecked();
+  await expect(panel.getByText('Vision on.', { exact: false })).toBeVisible();
+  await panel
+    .getByLabel('Message', { exact: true })
+    .fill('Fill the application with name Alex Morgan and email alex@example.com');
+  await website.bringToFront();
+  // The panel is a separate tab in this harness. Submit without activating that tab.
+  await panel.evaluate(() =>
+    (document.querySelector('[aria-label="Send message"]') as HTMLButtonElement).click(),
+  );
+  await expect(panel.locator('.status')).toHaveText('COMPLETED');
+  await expect(website.locator('#full-name')).toHaveValue('Alex Morgan');
+  await panel
+    .getByText('Latest screen capture', { exact: true })
+    .evaluate((el: HTMLElement) => el.click());
+  const image = panel.getByAltText('Latest bound website screen capture');
+  await expect(image).toBeVisible();
+  expect(await image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(
+    true,
+  );
+  const source = await image.getAttribute('src');
+  expect(source).toMatch(/^data:image\/jpeg;base64,/);
+  expect(source!.length).toBeLessThanOrEqual(1_000_000);
 });
 
 test('chat fills, authorizes real file transfer, submits once, and verifies the receipt', async () => {

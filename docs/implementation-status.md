@@ -51,6 +51,8 @@ The voice test injects speech-recognition events. It verifies routing and contro
 
 ## Target-architecture progress
 
+Screen vision added 2026-12-18 (the screenshot portion of M6/B09): an opt-in panel control captures the active bound website before planning and after actions. `apps/extension/vision.ts` serializes and bounds JPEG captures, verifies the tab and DOM observation, and discards images after Stop or tab changes. Snapshots carry an optional validated image and elements carry CSS bounding boxes. `CompatibleModel` sends the image through Chat Completions multimodal content; text-only mode remains supported. A latest-image preview, capture/privacy disclosure, and setup instructions are in the panel and README. Actions still use DOM refs and existing approvals. Coordinate execution, frames, shadow DOM and CDP remain pending. The deterministic demo does not interpret images; no live model credentials were supplied.
+
 Work follows the milestones and tickets in [the build handoff](handoff.md).
 
 | Milestone | Tickets | Status |
@@ -59,7 +61,8 @@ Work follows the milestones and tickets in [the build handoff](handoff.md).
 | M2 PostgreSQL store | B03 | Done 2026-12-18 |
 | M3 API/worker split | B04, B05 | Done 2026-12-18 |
 | M4 Identity and tenancy | B06 | Next |
-| M5 to M10 | B07 to B12 | Not started |
+| M5, M7 to M10 | B07, B08, B10 to B12 | Not started |
+| M6 Website coverage | B09 | Screenshot vision implemented; other adapters pending |
 
 M1 delivered:
 

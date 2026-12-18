@@ -49,6 +49,9 @@ export async function workerHarness(
   const intervals: ReturnType<typeof setInterval>[] = [];
   const store = new SqliteTaskStore(':memory:');
   let observation: (() => Promise<unknown>) | undefined;
+  let capture: (() => Promise<string>) | undefined;
+  let captureCalls = 0;
+  let tabActive = true;
   const storeApi = (data: Record<string, unknown>) => ({
     async get(keys: string | string[]) {
       return structuredClone(
@@ -121,7 +124,19 @@ export async function workerHarness(
       onMessage: new Event(),
     },
     scripting: { async executeScript() {} },
+    windows: {
+      async get() {
+        return { focused: true };
+      },
+    },
     tabs: {
+      async get() {
+        return { id: 12, active: tabActive, windowId: 1, url: 'https://example.com/apply' };
+      },
+      async captureVisibleTab() {
+        captureCalls++;
+        return capture ? capture() : 'data:image/jpeg;base64,/9j/2Q==';
+      },
       onActivated: new Event(),
       onUpdated: new Event(),
       async sendMessage(_tabId: number, message: any) {
@@ -141,6 +156,19 @@ export async function workerHarness(
     URL,
     TextEncoder,
     Uint8Array,
+    Blob,
+    atob,
+    btoa,
+    structuredClone,
+    createImageBitmap: async () => ({ width: 1920, height: 1080, close() {} }),
+    OffscreenCanvas: class {
+      getContext() {
+        return { drawImage() {} };
+      }
+      async convertToBlob() {
+        return new Blob([Uint8Array.from([255, 216, 255, 217])]);
+      }
+    },
     console,
     setTimeout,
     clearTimeout,
@@ -165,6 +193,31 @@ export async function workerHarness(
   const fixture = {
     store,
     calls,
+    get captureCalls() {
+      return captureCalls;
+    },
+    setTabActive(value: boolean) {
+      tabActive = value;
+    },
+    switchTabs() {
+      chrome.tabs.onActivated.emit({ tabId: 99 });
+    },
+    delayCapture() {
+      let release: (() => void) | undefined;
+      capture = () =>
+        new Promise((done) => {
+          release = () => done('data:image/jpeg;base64,/9j/2Q==');
+        });
+      return {
+        get started() {
+          return Boolean(release);
+        },
+        release() {
+          capture = undefined;
+          release?.();
+        },
+      };
+    },
     get state() {
       return states.at(-1);
     },

@@ -7,6 +7,16 @@ import { z } from 'zod';
  */
 export const SchemaVersion = 2 as const;
 export const TOP_FRAME = 0;
+export const MAX_SCREENSHOT_LENGTH = 1_000_000;
+export const ScreenshotSchema = z.object({
+  dataUrl: z
+    .string()
+    .max(MAX_SCREENSHOT_LENGTH)
+    .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/),
+  width: z.number().int().positive().max(1600),
+  height: z.number().int().positive().max(1600),
+  capturedAt: z.number().nonnegative(),
+});
 export const CapabilitySchema = z.enum(['dom', 'cdp', 'vision', 'shadow']);
 
 export const ModeSchema = z.enum(['guide', 'assist', 'delegate']);
@@ -57,6 +67,8 @@ export const SnapshotSchema = z.object({
   capabilities: z.array(CapabilitySchema).max(4).optional(),
   /** Artifact id of a screenshot, only when permitted and useful. */
   screenshotRef: z.string().max(200).optional(),
+  /** Opt-in visible viewport image, stored with the task and sent to the model. */
+  screenshot: ScreenshotSchema.optional(),
 });
 export const FileSchema = z.object({
   ref: z.string(),

@@ -69,7 +69,7 @@ export async function createServer(options: {
     const message = error instanceof Error ? error.message : 'Request failed.';
     reply.code(400).send({ error: message });
   });
-  await app.register(websocket, { options: { maxPayload: 256 * 1024 } });
+  await app.register(websocket, { options: { maxPayload: 3 * 1024 * 1024 } });
   app.get('/health', async () => ({ ok: true, service: 'browser-agent', version: '0.1.0' }));
   app.get('/demo', async (_request, reply) =>
     reply

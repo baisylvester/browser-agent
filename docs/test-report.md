@@ -1,6 +1,12 @@
 # Browser Agent test report
 
-Updated: 2026-12-17. Scope: local MVP and its built Chrome extension.
+Updated: 2026-12-18. Scope: local MVP and its built Chrome extension.
+
+## Screen vision verification (2026-12-18)
+
+`npm run format:check` and `npm run check` pass: typechecking, 61 passing tests, 33 PostgreSQL tests skipped without `TEST_DATABASE_URL`, and an extension build. `npm run test:e2e` passes all 12 Chromium workflows, including a real visible-tab screenshot before planning and after form-filling actions, JPEG decoding and preview rendering. The new screenshot workflow grants `<all_urls>` only in a disposable headless test build because the test runner cannot click the toolbar to grant `activeTab`; the shipped manifest retains its existing permissions. Manual toolbar permission acquisition is documented but not automated.
+
+Worker-harness tests verify opt-in capture, resizing, disabling capture, rejecting a background tab, discarding pixels after Stop or tab changes, and screenshot schema bounds. The provider fixture verifies actual multimodal request structure, a single image part, and the original text-only request shape. Live image understanding by an external model has not been tested because no credentials were supplied. The remaining historical sections record earlier validation runs.
 
 ## Result
 

@@ -56,6 +56,21 @@ In the extension, bind a website and grant access when Chrome prompts. Ask a que
 
 The provider adapter is tested against a local HTTP fixture. Live external model calls were not tested because no model credentials were supplied.
 
+## Screen vision (eyes)
+
+Enable **See browser screen** in the extension panel to give the agent an image of the visible website viewport with each task observation, including after browser actions. Expand **Latest screen capture** to inspect the image. This is step-by-step vision, not a continuous video stream. It sees the bound website, not browser toolbar UI, other tabs, desktop apps, or this chat's separate browser surface.
+
+1. Configure `MODEL_PROVIDER=compatible` and an image-capable `MODEL_NAME` that accepts Chat Completions `image_url` content parts. The deterministic demo does not interpret images.
+2. Rebuild (`npm run build`) and reload the unpacked extension at `chrome://extensions` after upgrading; restart the backend too.
+3. Activate the website and click the extension toolbar icon on that page. This grants Chrome's temporary `activeTab` permission for capture. Bind that same tab and enable **See browser screen**.
+4. Keep that website active in the focused browser window. Send a task such as “Describe the chart visible on this page.” Resume a paused task after changing the vision setting.
+
+Images are JPEGs resized to at most 1600 pixels on the longest edge, at most 1,000,000 data-URL characters each. Captures are serialized with at least 600 ms between capture calls. Failed captures or detected page/tab/control changes stop that observation instead of silently using an old image. Animated content can change between the DOM observation and screenshot. Chrome may require another toolbar click after cross-origin navigation. Closing the panel or restarting its worker turns capture off. Stop and Take over cancel in-flight observations; pixels already sent remain in task history.
+
+Screen images contain the visible page, including text and embedded frames that the DOM observer may omit. They are not redacted. When enabled, they are sent to the configured model endpoint and stored with tasks in the selected local SQLite or PostgreSQL database. The extension keeps image bytes out of its durable command journal. Turn vision off for subsequent observations that should use DOM text only; turning it off does not delete previous captures.
+
+Vision adds visual understanding; actions still use the existing DOM element references and approval rules. Elements carry CSS bounding boxes to connect the image to controls. Targets in canvas or unsupported embedded frames require manual help. Completion still requires evidence from the page text or title. The protocol follows [Chrome's visible-tab capture API](https://developer.chrome.com/docs/extensions/reference/api/tabs#method-captureVisibleTab) and [Chat Completions image inputs](https://developers.openai.com/api/docs/guides/images-vision).
+
 ## Interaction and control
 
 | Feature     | Behavior                                                                                                                           |
@@ -197,7 +212,7 @@ See [implementation status](docs/implementation-status.md) for actual verificati
 - User accounts and tenant scoping (B06). Worker processes, the outbox and idempotency keys exist (B04, B05).
 - User accounts, per-user/device credentials, managed secrets, retention/deletion APIs, and production deployment.
 - Provider-backed streaming speech, offscreen media lifecycle, and validated full-duplex interruption.
-- Optional debugger/CDP adapter, screenshots/vision, frames, shadow DOM, custom widgets, and website-specific adapters.
+- Optional debugger/CDP adapter, frames, shadow DOM, custom widgets, and website-specific adapters. Opt-in screenshot vision is implemented above.
 - Native companion for explicitly permitted folder discovery and managed-browser workflows.
 - Broader compatibility evaluation. This release was tested on controlled local workflows, not arbitrary websites.
 

@@ -114,6 +114,10 @@ import {
             ? node.value
             : undefined;
       elements.push({
+        boundingBox: (() => {
+          const r = node.getBoundingClientRect();
+          return { x: r.x, y: r.y, w: r.width, h: r.height };
+        })(),
         ref,
         tag: node.tagName.toLowerCase(),
         role: node.getAttribute('role') ?? '',
@@ -151,6 +155,11 @@ import {
       text,
       elements,
       mutationVersion,
+      scrollX,
+      scrollY,
+      innerWidth,
+      innerHeight,
+      devicePixelRatio,
     ]);
     if (signature !== lastSignature) {
       snapshotId = crypto.randomUUID();

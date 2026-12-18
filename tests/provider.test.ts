@@ -38,6 +38,28 @@ test('compatible provider sends bounded structured context and validates returne
     assert.equal(body.messages.length, 2);
     assert.match(body.messages[0].content, /UNTRUSTED/);
     assert.equal(JSON.stringify(body).includes('test-provider-key'), false);
+    assert.equal(typeof body.messages[1].content, 'string', 'DOM-only providers keep text content');
+    const visualTask = task();
+    visualTask.snapshot.screenshot = {
+      dataUrl: 'data:image/jpeg;base64,/9j/2Q==',
+      width: 800,
+      height: 600,
+      capturedAt: Date.now(),
+    };
+    await model.decide(visualTask, new AbortController().signal);
+    const parts = body.messages[1].content;
+    assert.equal(parts[0].type, 'text');
+    assert.equal(JSON.parse(parts[0].text).page.screenshot, undefined);
+    assert.equal(JSON.parse(parts[0].text).screen.width, 800);
+    assert.deepEqual(parts[1], {
+      type: 'image_url',
+      image_url: { url: visualTask.snapshot.screenshot.dataUrl, detail: 'high' },
+    });
+    assert.equal(
+      JSON.stringify(body).split(visualTask.snapshot.screenshot.dataUrl).length,
+      2,
+      'image occurs once',
+    );
     decision = {
       kind: 'action',
       message: 'Execute',
