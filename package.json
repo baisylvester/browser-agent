@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:e2e": "node scripts/check-browser.mjs && playwright test",
+    "test:live": "node scripts/check-browser.mjs && playwright test --config playwright.live.config.ts",
     "check": "npm run typecheck && npm test && npm run build",
     "setup:browser": "playwright install chromium",
     "format": "prettier --write apps packages scripts tests *.json *.ts README.md",

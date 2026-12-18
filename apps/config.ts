@@ -14,6 +14,7 @@ export function modelFromEnv(): { provider: string; model: Model } {
           baseUrl: process.env.MODEL_BASE_URL ?? 'https://api.openai.com/v1',
           apiKey: process.env.MODEL_API_KEY!,
           model: process.env.MODEL_NAME!,
+          workspaceId: process.env.MODEL_WORKSPACE_ID,
         })
       : new DemoModel();
   return { provider, model };

@@ -1,5 +1,24 @@
 # Browser Agent
 
+## Translucent chat overlay
+
+The floating, translucent chat agent is in **[overlay/](overlay/README.md)**. It is a standalone WXT extension and local Claude server. Start here to use the chat box over a website:
+
+```powershell
+cd overlay
+npm ci
+Copy-Item server/.env.example server/.env
+# Set ANTHROPIC_API_KEY and your available ANTHROPIC_MODEL in server/.env.
+npm run build
+npm run dev:server
+```
+
+Load `overlay/extension/.output/chrome-mv3` as an unpacked Chrome extension, then open a website and click its toolbar button. See the [overlay setup and verification](overlay/README.md) for details.
+
+The side-panel application below remains a separate implementation, with its own dependencies, backend (port 4317) and optional screenshot vision. The overlay uses port 8787 and DOM tools.
+
+## Side-panel application
+
 A runnable local MVP of the browser assistant architecture. It includes a Chrome extension, persistent backend task runtime, chat, browser-native voice, authorized document uploads, and a local evaluation website.
 
 ## Quick start
@@ -50,11 +69,11 @@ MODEL_API_KEY=your-server-side-key
 MODEL_NAME=your-supported-model-id
 ```
 
-Choose a model supporting JSON object responses and `max_completion_tokens`, or adapt `packages/model.ts` for the provider's equivalent. Model requests contain sanitized website observations, recent conversation, and file metadata. They do not include attachment bytes. Provider API keys stay in the backend.
+Choose a model supporting JSON object responses and `max_completion_tokens`, or adapt `packages/model.ts` for the provider's equivalent. For Anthropic, set `MODEL_BASE_URL=https://api.anthropic.com/v1` and `MODEL_NAME=claude-sonnet-5-5`. Its compatibility endpoint rejects `json_object`, so the adapter uses strict `json_schema` with a decision envelope, then validates the decoded decision locally, including length bounds. If using an organization-scoped personal or service-account key, also set `MODEL_WORKSPACE_ID` to the workspace ID required by Anthropic. Model requests contain sanitized website observations, recent conversation, and file metadata. They do not include attachment bytes. Provider API keys stay in the backend.
 
 In the extension, bind a website and grant access when Chrome prompts. Ask a question or give a task. The browser adapter uses the top document's DOM; it cannot control every website.
 
-The provider adapter is tested against a local HTTP fixture. Live external model calls were not tested because no model credentials were supplied.
+The provider adapter is tested against a local HTTP fixture and the opt-in live workflow described under Verification. On 2026-12-18, Claude Sonnet 5.5 passed screenshot chart recognition, changed-image recognition, exact form filling without submission, and Stop/tab-switch checks through the running backend and an isolated Chromium extension.
 
 ## Screen vision (eyes)
 
@@ -206,6 +225,8 @@ The browser suite builds a separate test extension and starts its own backend on
 Covered workflows: filling/uploading/submitting with a receipt, separate transfer and submission authorization, takeover/resume/decline, guide-mode read-only behavior, repeated tasks in one document, panel closure, and voice-transcript takeover. Safety tests cover stale commands, destination changes, file hashes, forbidden navigation, persistent recovery, delayed-model cancellation, completion evidence, and API access controls.
 
 See [implementation status](docs/implementation-status.md) for actual verification results and remaining work.
+
+To test real screenshot interpretation against your already configured and running backend, set `AGENT_LIVE_PROJECT` to that project directory and run `npm run test:live`. This opt-in test makes paid model calls using synthetic charts, verifies changed pixels and answers, and checks Stop and tab switching in an isolated Chromium profile. Only its disposable test extension receives broad capture access; normal toolbar-based permission in your installed Chrome extension still needs a manual check. Test artifacts go into `work/live-vision-results`. The test reads the backend token locally and never prints credentials.
 
 ## Remaining architecture work
 

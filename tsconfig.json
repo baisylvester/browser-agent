@@ -12,5 +12,5 @@
     "resolveJsonModule": true,
     "types": ["node", "chrome"]
   },
-  "include": ["apps", "packages", "tests", "playwright.config.ts"]
+  "include": ["apps", "packages", "tests", "playwright.config.ts", "playwright.live.config.ts"]
 }
