@@ -1,0 +1,20 @@
+{
+  "name": "browser-agent",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "extension",
+    "server"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w server",
+    "dev:extension": "npm run dev -w extension",
+    "build": "npm run build -w extension",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w extension",
+    "test:integration": "node --import tsx --test test/*.test.ts",
+    "test:overlay": "node test/overlay-smoke.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}

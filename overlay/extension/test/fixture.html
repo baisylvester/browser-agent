@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Agent fixture</title></head>
+<body>
+  <!-- Manual test page for lib/page-runtime.ts. Run `npm run fixture`, then open test/fixture.built.html. -->
+  <h1 style="font:600 34px system-ui;padding:28px;margin:0;background:linear-gradient(120deg,#1D9E75,#378ADD 50%,#D4537E);color:#fff">Contact us</h1><p style="max-width:640px;margin:16px 28px;font:15px/1.6 system-ui">We reply within one business day. Use the form below for sales or support questions, or browse the pricing page. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
+  <form id="f" onsubmit="event.preventDefault(); document.getElementById('out').textContent = 'submitted: ' + new FormData(this).get('name') + ' / ' + new FormData(this).get('topic');">
+    <label>Full name <input name="name"></label>
+    <label>Password <input name="pw" type="password"></label>
+    <label>Topic <select name="topic"><option value="">Choose…</option><option value="sales">Sales</option><option value="support">Support</option></select></label>
+    <div contenteditable="true" aria-label="Message"></div>
+    <label>Supporting document <input id="document" type="file" name="document"></label>
+    <p id="attachment-status" aria-live="polite">No document attached.</p>
+    <button type="submit">Send message</button>
+  </form>
+  <a href="#pricing">Pricing</a>
+  <button style="display:none">Hidden</button>
+  <p id="out"></p>
+  <script>document.getElementById('document').addEventListener('change',event=>{const file=event.target.files[0];document.getElementById('attachment-status').textContent=file?'Attached: '+file.name+' ('+file.size+' bytes)':'No document attached.';});</script>
+  <script src="./runtime.bundle.js"></script>
+</body>
+</html>
