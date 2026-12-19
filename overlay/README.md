@@ -34,6 +34,8 @@ On Windows, double-click `Launch-Browser-Agent.cmd` in this project. It checks A
 3. In Chrome, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and pick `extension/.output/chrome-mv3`.
 4. Open any website and click the Browser Agent toolbar button (or press Alt+Shift+A). Type a task in the chat that appears over the page.
 
+To use a server on another machine, set `AGENT_TOKEN` (32+ characters of letters, digits, `-` or `_`) and `HOST` in its `server/.env`, serve it over `wss://`, then right-click the toolbar button, choose **Options**, and enter the server address and the same token. The extension refuses `ws://` to anything but this computer, so the token never travels in clear text. A refused token shows as a failed connection in the chat.
+
 For live reload while you work on the extension, use `npm run dev:extension`. It opens its own Chrome window with the extension loaded.
 
 ## The overlay

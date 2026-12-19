@@ -16,7 +16,7 @@ class Socket {
 }
 function chromeApi() {
   const store: Record<string, unknown> = {}; const pageCalls: any[] = []; const runtimeCalls: any[] = []; const speech: any[] = [];
-  const local = { async get(key: string) { return { [key]: store[key] }; }, async set(values: Record<string, unknown>) { Object.assign(store, values); } };
+  const local = { async get(keys: string | string[]) { return Object.fromEntries([keys].flat().map(key => [key, store[key]])); }, async set(values: Record<string, unknown>) { Object.assign(store, values); } };
   const chrome = {
     runtime: { id: 'extension', getURL: (path: string) => `chrome-extension://extension/${path}`, onMessage: new Event(), ContextType: { OFFSCREEN_DOCUMENT: 'OFFSCREEN_DOCUMENT' },
       async getContexts(_query: unknown): Promise<unknown[]> { return [{}]; },

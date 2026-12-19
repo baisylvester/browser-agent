@@ -6,8 +6,8 @@ import { TabDriver } from './tools';
 import { routeTranscript, speakable } from './voice/commands';
 import { VoiceController } from './voice/controller';
 import { FileVault } from './files';
+import { checkServerConfig, readServerConfig, socketProtocols } from './server-config';
 
-const DEFAULT_SERVER = 'ws://localhost:8787';
 const STATE_KEY = 'hubState';
 const MAX_ENTRIES = 300;
 const PING_MS = 20_000; // socket traffic keeps an MV3 service worker alive
@@ -269,12 +269,16 @@ export class AgentHub {
     if (this.connecting || (this.ws && this.ws.readyState <= WebSocket.OPEN)) return;
     this.connecting = true;
     try {
-    const { serverUrl } = await chrome.storage.local.get('serverUrl');
-    const sock = new WebSocket((serverUrl as string | undefined) ?? DEFAULT_SERVER);
+    const config = await readServerConfig();
+    const invalid = checkServerConfig(config);
+    if (invalid) { this.add({ kind: 'error', text: `${invalid} Fix it on the extension's Options page.` }); return; }
+    const sock = new WebSocket(config.url, socketProtocols(config.token));
+    let opened = false;
     this.ws = sock;
     this.toolResults.clear();
     sock.onopen = () => {
       if (this.ws !== sock) return;
+      opened = true;
       this.update({ connected: true });
       clearInterval(this.ping);
       this.ping = setInterval(() => this.send({ type: 'ping' }), PING_MS);
@@ -286,6 +290,8 @@ export class AgentHub {
       this.voice.cancelTranscripts(); this.voice.stopSpeaking(); this.closeConfirmations();
       clearInterval(this.ping);
       this.update({ connected: false, agent: 'idle' });
+      // Browsers hide the handshake status, so a refused token looks like any failed connection.
+      if (!opened) this.add({ kind: 'error', text: `Could not connect to ${config.url}. Check that the server is running, and its address and access token on the extension's Options page.` });
     };
     sock.onmessage = (ev) => {
       if (this.ws !== sock) return;
