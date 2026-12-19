@@ -19,14 +19,18 @@ function hasToken(req: IncomingMessage, token: string) {
 }
 
 /** Production socket wiring with an injectable model for local transport tests. */
-export function createAgentServer(options: { port: number; host?: string; token?: string; model?: ModelGateway; allowAnyOrigin?: boolean }) {
+// Largest client message: a spoken utterance as base64 WAV; attachments send only metadata.
+const MAX_MESSAGE_BYTES = 4 * 1024 * 1024;
+
+export function createAgentServer(options: { port: number; host?: string; token?: string; model?: ModelGateway; allowAnyOrigin?: boolean; maxConnections?: number }) {
+  const maxConnections = options.maxConnections ?? 20;
   const host = options.host ?? '127.0.0.1';
   if (options.token !== undefined && options.token.length < MIN_TOKEN_LENGTH)
     throw new Error(`AGENT_TOKEN must be at least ${MIN_TOKEN_LENGTH} characters.`);
   if (!options.token && !['127.0.0.1', '::1', 'localhost'].includes(host))
     throw new Error(`Refusing to listen on ${host} without AGENT_TOKEN: anyone who can reach it could use your AI credentials.`);
   const server = new WebSocketServer({
-    host, port: options.port,
+    host, port: options.port, maxPayload: MAX_MESSAGE_BYTES,
     verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }) =>
       (!origin || origin.startsWith('chrome-extension://') || options.allowAnyOrigin === true)
       && (!options.token || hasToken(req, options.token)),
@@ -34,6 +38,8 @@ export function createAgentServer(options: { port: number; host?: string; token?
     handleProtocols: protocols => protocols.has(PROTOCOL) ? PROTOCOL : false,
   });
   server.on('connection', socket => {
+    // Each connection can run paid AI calls; cap how many run at once.
+    if (server.clients.size > maxConnections) { socket.close(1013, 'Server busy'); return; }
     const session = new Session((message: ServerMessage) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
     }, options.model);
@@ -42,6 +48,8 @@ export function createAgentServer(options: { port: number; host?: string; token?
       catch { socket.send(JSON.stringify({ type: 'error', message: 'Invalid client message.' } satisfies ServerMessage)); }
     });
     socket.on('close', () => session.close());
+    // ws closes the socket itself (e.g. 1009 for an oversized message); an unhandled 'error' would kill the process.
+    socket.on('error', () => {});
   });
   return server;
 }

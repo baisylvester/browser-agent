@@ -52,3 +52,12 @@ test('Stop during model inference discards a late tool decision', async () => {
   await until(() => sent.some(msg => msg.type === 'status' && msg.state === 'idle'));
   assert.equal(sent.some(msg => msg.type === 'tool_call'), false); session.close();
 });
+
+test('an overlong user message is refused before any model call', () => {
+  const sent: any[] = [];
+  let calls = 0;
+  const session = new Session(msg => sent.push(msg), { create: async () => { calls++; return { content: [], stop_reason: 'end_turn' } as any; } });
+  session.handle({ type: 'user_message', text: 'x'.repeat(20_001) });
+  assert.equal(calls, 0);
+  assert.equal(sent[0].type, 'error');
+});

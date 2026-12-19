@@ -83,3 +83,22 @@ test('real WebSocket server rejects foreign website origins', async () => {
   try { await assert.rejects(once(socket, 'open'), /Unexpected server response: 40[13]/); }
   finally { socket.terminate(); await new Promise<void>(done => server.close(() => done())); }
 });
+
+test('the server caps simultaneous connections and oversized messages', async () => {
+  const server = createAgentServer({ port: 0, maxConnections: 1, model: { async create() { throw new Error('not called'); } } });
+  await once(server, 'listening');
+  const url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const first = new WebSocket(url, { origin: 'chrome-extension://local-test' });
+  const second = new WebSocket(url, { origin: 'chrome-extension://local-test' });
+  try {
+    await once(first, 'open');
+    const [busy] = await once(second, 'close');
+    assert.equal(busy, 1013);
+    first.send('x'.repeat(4 * 1024 * 1024 + 1));
+    const [tooBig] = await once(first, 'close');
+    assert.equal(tooBig, 1009);
+  } finally {
+    first.terminate(); second.terminate();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

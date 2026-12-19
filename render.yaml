@@ -1,0 +1,17 @@
+# Render Blueprint for the overlay server (free plan). See overlay/HANDOFF.md.
+services:
+  - type: web
+    name: browser-agent-server
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerContext: ./overlay
+    dockerfilePath: ./overlay/Dockerfile
+    autoDeploy: true
+    envVars:
+      # Both are typed into the Render dashboard when the Blueprint is created; never commit them.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Not generateValue: Render's generated values can contain + / =, which the extension rejects.
+      - key: AGENT_TOKEN
+        sync: false
