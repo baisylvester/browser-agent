@@ -38,6 +38,8 @@ To use a server on another machine, set `AGENT_TOKEN` (32+ characters of letters
 
 The server also runs as a container: `docker build -t browser-agent-server overlay` from the repository root, then `docker run -p 8787:8787 -e AGENT_TOKEN=... -e ANTHROPIC_API_KEY=... browser-agent-server`. It listens on all interfaces, so it refuses to start without `AGENT_TOKEN`. Pass secrets from your platform's secret store; the image contains no `.env` file. Put it behind your host's HTTPS so the extension can use `wss://`.
 
+To deploy on Google Cloud Run, install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), run `gcloud init` with a project that has billing enabled, then run `powershell -ExecutionPolicy Bypass -File overlay\deploy-cloud-run.ps1 -Project <project-id>`. It enables the needed services, stores the Anthropic API key (typed into a hidden prompt) and a generated access token in Secret Manager, builds the image with Cloud Build, and prints the `wss://` address for the Options page. The token is copied to your clipboard, not printed. Cloud Run closes each connection after 60 minutes; press Reconnect in the chat when that happens.
+
 For live reload while you work on the extension, use `npm run dev:extension`. It opens its own Chrome window with the extension loaded.
 
 ## The overlay
