@@ -9,3 +9,5 @@ const wss = createAgentServer({
 });
 
 wss.on('listening', () => console.log(`Browser Agent server on ws://localhost:${PORT}`));
+// As PID 1 in a container, Node ignores SIGTERM unless handled; exit at once so stops are not delayed.
+process.on('SIGTERM', () => process.exit(0));

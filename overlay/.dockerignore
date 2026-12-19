@@ -1,0 +1,10 @@
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+extension/.output
+extension/.wxt
+work
+test
+*.log
+.git
