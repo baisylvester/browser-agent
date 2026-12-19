@@ -3,9 +3,11 @@
 # Secret values are typed into a hidden prompt or generated here; they are never printed.
 param(
   [Parameter(Mandatory)][string]$Project,
-  [string]$Region = 'asia-southeast1',
+  # us-central1: Cloud Run's free outbound data covers North America only.
+  [string]$Region = 'us-central1',
   [string]$Service = 'browser-agent-server',
-  [int]$MaxInstances = 2
+  # One instance keeps a runaway client from spending more than one instance's worth of the free tier.
+  [int]$MaxInstances = 1
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot   # the overlay folder holds the Dockerfile
@@ -44,10 +46,18 @@ Set-SecretOnce 'agent-token' {
 }
 
 # --allow-unauthenticated: browsers cannot send Google credentials on a WebSocket; AGENT_TOKEN guards access.
-# --timeout 3600: the longest Cloud Run allows a WebSocket to stay open; the extension's Reconnect covers it.
+# --timeout 900: Cloud Run bills every second a WebSocket is open, and the extension keeps it open while an
+# overlay is up; 15 minutes covers a task, then the extension's Reconnect opens a fresh one.
 Invoke-Gcloud run deploy $Service --source . --region $Region --allow-unauthenticated `
-  --timeout 3600 --max-instances $MaxInstances --cpu 1 --memory 512Mi --session-affinity `
+  --timeout 900 --max-instances $MaxInstances --min-instances 0 --cpu 1 --memory 512Mi --session-affinity `
   --set-secrets 'ANTHROPIC_API_KEY=anthropic-api-key:latest,AGENT_TOKEN=agent-token:latest'
+
+# Each deploy stores a new image; keep the newest 2 so storage stays inside the 0.5 GB free allowance.
+$policy = New-TemporaryFile
+try {
+  [IO.File]::WriteAllText($policy.FullName, '[{"name":"keep-newest","action":{"type":"Keep"},"mostRecentVersions":{"keepCount":2}},{"name":"delete-rest","action":{"type":"Delete"},"condition":{"tagState":"any"}}]')
+  Invoke-Gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy --location $Region --policy $policy.FullName --no-dry-run --quiet
+} finally { Remove-Item $policy.FullName -Force }
 
 $url = & gcloud run services describe $Service --region $Region --format 'value(status.url)'
 Write-Host "`nDeployed. In the extension Options page use server address: $($url -replace '^https://', 'wss://')"

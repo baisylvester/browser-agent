@@ -11,6 +11,8 @@ import { providerErrorMessage } from './provider-errors.ts';
 const MAX_STEPS = 40;
 const TOOL_TIMEOUT_MS = 45_000;
 const MAX_RESULT_CHARS = 30_000;
+export const MAX_USER_TEXT = 20_000;
+const MAX_TRANSCRIPTIONS = 2;
 
 let client: Anthropic | undefined;
 export interface ModelGateway {
@@ -27,6 +29,7 @@ type Pending = { resolve: (v: string) => void; reject: (e: Error) => void };
 export class Session {
   private messages: Anthropic.Beta.BetaMessageParam[] = [];
   private running = false;
+  private transcribing = 0;
   private stopped = false;
   private abort: AbortController | null = null;
   private toolCalls = new Map<string, Pending>();
@@ -41,6 +44,10 @@ export class Session {
   handle(msg: ClientMessage) {
     switch (msg.type) {
       case 'user_message':
+        if (typeof msg.text !== 'string' || msg.text.length > MAX_USER_TEXT) {
+          this.send({ type: 'error', message: `Messages must be text of at most ${MAX_USER_TEXT} characters.` });
+          return;
+        }
         if (this.running) {
           this.send({ type: 'error', message: 'Still working on the last task. Press Stop first, or wait.' });
           return;
@@ -81,10 +88,16 @@ export class Session {
         break;
       case 'audio':
         // Independent of the agent loop: you can talk while the agent works (to stop or redirect it).
+        // Each transcription is a paid call, so only a couple may be in flight per connection.
+        if (typeof msg.data !== 'string' || this.transcribing >= MAX_TRANSCRIPTIONS) {
+          this.send({ type: 'transcript', id: msg.id, text: '', error: 'Too many voice requests at once. Try again in a moment.' });
+          return;
+        }
+        this.transcribing++;
         transcribe(Buffer.from(msg.data, 'base64'), msg.mime).then(
           (text) => this.send({ type: 'transcript', id: msg.id, text }),
           (err: unknown) => this.send({ type: 'transcript', id: msg.id, text: '', error: err instanceof Error ? err.message : String(err) }),
-        );
+        ).finally(() => { this.transcribing--; });
         break;
     }
   }
