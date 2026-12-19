@@ -43,6 +43,40 @@ test('real WebSocket transport completes an approved upload exchange without sen
   } finally { socket.terminate(); for (const client of server.clients) client.terminate(); await new Promise<void>(done => server.close(() => done())); }
 });
 
+const TOKEN = 'a'.repeat(16) + 'B'.repeat(16) + '_test-token';
+const closeServer = (server: ReturnType<typeof createAgentServer>) => new Promise<void>(done => server.close(() => done()));
+const connect = (server: ReturnType<typeof createAgentServer>, protocols?: string[]) =>
+  new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}`, protocols, { origin: 'chrome-extension://local-test' });
+
+test('a token-protected server refuses a missing or wrong token before any session starts', async () => {
+  const server = createAgentServer({ port: 0, token: TOKEN }); await once(server, 'listening');
+  try {
+    for (const protocols of [undefined, ['browser-agent.v1'], ['browser-agent.v1', `auth.${TOKEN}x`], ['browser-agent.v1', 'auth.']]) {
+      const socket = connect(server, protocols);
+      await assert.rejects(once(socket, 'open'), /Unexpected server response: 401/);
+      socket.terminate();
+    }
+    assert.equal(server.clients.size, 0);
+  } finally { await closeServer(server); }
+});
+
+test('a token-protected server accepts the right token and echoes only the public protocol', async () => {
+  const server = createAgentServer({ port: 0, token: TOKEN }); await once(server, 'listening');
+  const socket = connect(server, ['browser-agent.v1', `auth.${TOKEN}`]);
+  try {
+    await once(socket, 'open');
+    assert.equal(socket.protocol, 'browser-agent.v1');
+    socket.send('not json');
+    const [reply] = await once(socket, 'message');
+    assert.equal(JSON.parse(String(reply)).type, 'error');
+  } finally { socket.terminate(); for (const client of server.clients) client.terminate(); await closeServer(server); }
+});
+
+test('the server will not listen beyond loopback without a token, nor with a short one', () => {
+  assert.throws(() => createAgentServer({ port: 0, host: '0.0.0.0' }), /without AGENT_TOKEN/);
+  assert.throws(() => createAgentServer({ port: 0, token: 'short' }), /at least 32 characters/);
+});
+
 test('real WebSocket server rejects foreign website origins', async () => {
   const server = createAgentServer({ port: 0 }); await once(server, 'listening');
   const socket = new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}`, { origin: 'https://evil.example' });

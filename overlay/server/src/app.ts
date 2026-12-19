@@ -1,13 +1,37 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
 import type { ClientMessage, ServerMessage } from '../../shared/protocol.ts';
 import { Session, type ModelGateway } from './session.ts';
 
+export const PROTOCOL = 'browser-agent.v1';
+const AUTH_PREFIX = 'auth.';
+export const MIN_TOKEN_LENGTH = 32;
+
+// Browsers cannot set headers on a WebSocket, so the token rides in the subprotocol list
+// (kept out of URLs and access logs): new WebSocket(url, ['browser-agent.v1', 'auth.<token>']).
+function hasToken(req: IncomingMessage, token: string) {
+  const offered = String(req.headers['sec-websocket-protocol'] ?? '').split(',').map(p => p.trim());
+  const sent = offered.find(p => p.startsWith(AUTH_PREFIX))?.slice(AUTH_PREFIX.length);
+  if (!sent) return false;
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(sent), digest(token));
+}
+
 /** Production socket wiring with an injectable model for local transport tests. */
-export function createAgentServer(options: { port: number; model?: ModelGateway; allowAnyOrigin?: boolean }) {
+export function createAgentServer(options: { port: number; host?: string; token?: string; model?: ModelGateway; allowAnyOrigin?: boolean }) {
+  const host = options.host ?? '127.0.0.1';
+  if (options.token !== undefined && options.token.length < MIN_TOKEN_LENGTH)
+    throw new Error(`AGENT_TOKEN must be at least ${MIN_TOKEN_LENGTH} characters.`);
+  if (!options.token && !['127.0.0.1', '::1', 'localhost'].includes(host))
+    throw new Error(`Refusing to listen on ${host} without AGENT_TOKEN: anyone who can reach it could use your AI credentials.`);
   const server = new WebSocketServer({
-    host: '127.0.0.1', port: options.port,
-    verifyClient: ({ origin }: { origin?: string }) =>
-      !origin || origin.startsWith('chrome-extension://') || options.allowAnyOrigin === true,
+    host, port: options.port,
+    verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }) =>
+      (!origin || origin.startsWith('chrome-extension://') || options.allowAnyOrigin === true)
+      && (!options.token || hasToken(req, options.token)),
+    // Echo only the public protocol name, never the auth entry.
+    handleProtocols: protocols => protocols.has(PROTOCOL) ? PROTOCOL : false,
   });
   server.on('connection', socket => {
     const session = new Session((message: ServerMessage) => {
