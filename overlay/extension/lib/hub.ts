@@ -22,6 +22,8 @@ export class AgentHub {
   private voice: VoiceController;
   /** Speak replies aloud: on in hands-free, or when the last request was spoken. */
   private speakReplies = false;
+  /** Hands-free was on before a page reload or worker restart; the first overlay to attach turns it back on. */
+  private resumeHandsFree = false;
   /** A spoken request that arrived while the agent was busy; sent once it has stopped. */
   private queued: string | null = null;
   /** Tab that voice input is aimed at (the tab where the mic was used). */
@@ -45,6 +47,7 @@ export class AgentHub {
     // Restore the transcript if the service worker was restarted.
     this.ready = chrome.storage.session.get(STATE_KEY).then((got) => {
       const saved = got[STATE_KEY] as HubState | undefined;
+      this.resumeHandsFree = Boolean(saved?.voice?.handsFree);
       if (saved) this.state = { ...saved, entries: saved.entries.map(entry => entry.kind === 'confirm' && !entry.answer ? { ...entry, answer: 'cancelled' } : entry), files: [], agent: 'idle', connected: false, voice: { handsFree: false, phase: 'off' } };
     });
   }
@@ -57,6 +60,11 @@ export class AgentHub {
     port.onMessage.addListener((msg: OverlayToHub) => this.fromOverlay(port, msg));
     this.post(port, { type: 'sync', state: this.state });
     this.connect();
+    if (this.resumeHandsFree) {
+      this.resumeHandsFree = false;
+      this.speakReplies = true;
+      await this.voice.setHandsFree(true);
+    }
   }
 
   stop(preserveQueued = false) {
@@ -105,8 +113,7 @@ export class AgentHub {
         break;
       case 'reset':
         this.stop();
-        this.speakReplies = false;
-        void this.voice.setHandsFree(false);
+        this.speakReplies = this.state.voice.handsFree;
         this.queued = null;
         this.send({ type: 'reset' });
         this.update({ entries: [] });
@@ -123,7 +130,6 @@ export class AgentHub {
         this.speakReplies = msg.on;
         this.connect();
         await this.voice.setHandsFree(msg.on);
-        if (msg.on) this.say('Hands-free is on. Tell me what to do.');
         break;
     }
   }
@@ -164,6 +170,10 @@ export class AgentHub {
       this.add({ kind: 'error', text: error });
       return;
     }
+    if (!text.trim() && !this.state.voice.handsFree) {
+      this.add({ kind: 'error', text: "I didn't catch any words. Try again, closer to the microphone." });
+      return;
+    }
     const pending = this.state.entries.find((e) => e.kind === 'confirm' && !e.answer);
     const busy = this.state.agent !== 'idle';
     const action = routeTranscript(text, { pendingConfirm: Boolean(pending), busy });
@@ -184,7 +194,7 @@ export class AgentHub {
         return;
       case 'exit_handsfree':
         await this.voice.setHandsFree(false);
-        this.say('Hands-free is off.');
+        this.say('Voice is off.');
         return;
       case 'message': {
         this.speakReplies = true;

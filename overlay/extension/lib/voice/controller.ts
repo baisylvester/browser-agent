@@ -2,7 +2,7 @@
 // and handles barge-in (talking over the agent stops its speech).
 import type { CaptureMode, FromOffscreen, ToOffscreen } from './messages';
 
-export type VoicePhase = 'off' | 'listening' | 'hearing' | 'transcribing' | 'speaking';
+export type VoicePhase = 'off' | 'starting' | 'listening' | 'hearing' | 'transcribing' | 'speaking';
 
 export interface VoiceState {
   handsFree: boolean;
@@ -21,6 +21,8 @@ const OFFSCREEN_URL = 'offscreen.html';
 export class VoiceController {
   private handsFree = false;
   private capturing: CaptureMode | null = null;
+  /** The microphone is open; false while the browser is still asking for permission. */
+  private live = false;
   private hearing = false;
   private transcribing = 0;
   private ttsQueue = 0;
@@ -41,7 +43,7 @@ export class VoiceController {
     const phase: VoicePhase = this.hearing ? 'hearing'
       : this.transcribing > 0 ? 'transcribing'
       : this.ttsQueue > 0 ? 'speaking'
-      : this.capturing ? 'listening'
+      : this.capturing ? (this.live ? 'listening' : 'starting')
       : 'off';
     return { handsFree: this.handsFree, phase, error: this.error };
   }
@@ -113,6 +115,7 @@ export class VoiceController {
     const captureId = crypto.randomUUID(); this.captureId = captureId;
     this.error = undefined;
     this.capturing = mode;
+    this.live = false;
     this.changed();
     await this.ensureOffscreen();
     if (version !== this.version || this.captureId !== captureId) return;
@@ -126,6 +129,7 @@ export class VoiceController {
     if (msg.source === 'offscreen' && (msg.captureId !== this.captureId || !this.capturing)) return;
     switch (msg.event) {
       case 'listening':
+        this.live = true;
         break;
       case 'speech_start':
         this.hearing = true;
@@ -154,7 +158,8 @@ export class VoiceController {
           this.error = 'Allow the microphone in the tab that just opened.';
           void chrome.tabs.create({ url: chrome.runtime.getURL('/mic.html') });
         } else {
-          this.handsFree = false;
+          // Hands-free stays on, showing the error, until the user turns it off.
+          this.startAfterGrant = this.handsFree ? 'continuous' : null;
           this.error = msg.name === 'NotFoundError' ? 'No microphone found.' : `Microphone error: ${msg.message || msg.name}`;
         }
         break;

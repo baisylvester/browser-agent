@@ -17,6 +17,7 @@ export function providerErrorMessage(error: unknown): string {
   if (info.status === 401) return 'Anthropic rejected the configured credentials (401). Update ANTHROPIC_API_KEY in server/.env and restart the server.';
   if (info.status === 403) return 'Anthropic denied access (403). Check this API credential and its organization/model permissions.';
   if (info.status === 429) return 'Anthropic reported a usage or rate limit (429). Check the account usage limits and retry later.';
+  if (info.status === 400 && /credit balance/i.test(String((error as { message?: unknown }).message))) return 'The Anthropic account behind this API key is out of credits. Add credits at https://platform.claude.com/buy_credits (or use a key from an account that has them), then press Reconnect and try again.';
   if (info.status === 400 || info.status === 404) return 'Anthropic rejected the model or request configuration. Run npm run doctor -w server and check ANTHROPIC_MODEL and the server request options.';
   if (info.name === 'APIConnectionTimeoutError' || info.name === 'APITimeoutError') return 'The Anthropic connection timed out. Check the server internet connection and retry.';
   if (network || info.name === 'APIConnectionError') return 'The server could not connect to Anthropic. Check its internet connection, DNS and proxy configuration. The API key has not been validated.';

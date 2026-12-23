@@ -4,3 +4,4 @@ node_modules/
 .env
 extension/test/*.built.html
 work/
+stt/.venv/

@@ -164,15 +164,6 @@ export function Overlay() {
           <span className="status">{statusLabel(hub)}</span>
           {!hub.connected && <button className="btn" onClick={() => send({ type: 'reconnect' })}>Reconnect</button>}
           {busy && <button className="btn danger" onClick={() => send({ type: 'stop' })}>Stop</button>}
-          <button
-            className={`icon-btn handsfree ${voice.handsFree ? 'on' : ''}`}
-            title={voice.handsFree ? 'Hands-free is on: just talk. Click to turn off.' : 'Hands-free: keep listening, speak replies, talk over me to interrupt'}
-            aria-label={voice.handsFree ? 'Turn off hands-free' : 'Turn on hands-free'}
-            aria-pressed={voice.handsFree}
-            onClick={() => send({ type: 'voice_handsfree', on: !voice.handsFree })}
-          >
-            <WaveIcon />
-          </button>
           <button className="icon-btn" title="New chat" aria-label="New chat" onClick={() => send({ type: 'reset' })}>↺</button>
           <button className="icon-btn" title="Retract" aria-label="Retract chat" onClick={() => writePrefs({ collapsed: true })}>–</button>
           <button className="icon-btn" title="Hide (toolbar button or Alt+Shift+A brings it back)" aria-label="Hide chat" onClick={() => writePrefs({ visible: false })}>×</button>
@@ -232,12 +223,12 @@ export function Overlay() {
           />
           <button
             type="button"
-            className={`mic ${micActive && !voice.handsFree ? 'on' : ''} ${voice.phase === 'transcribing' ? 'busy' : ''}`}
+            className={`mic ${micActive || voice.handsFree ? 'on' : ''} ${voice.phase === 'transcribing' ? 'busy' : ''}`}
             style={ring}
-            title={micActive && !voice.handsFree ? 'Tap to send what you said' : 'Tap and speak (Alt+Shift+V)'}
-            aria-label={micActive && !voice.handsFree ? 'Send what you said' : 'Speak a message'}
-            disabled={voice.handsFree}
-            onClick={() => send({ type: 'voice_tap' })}
+            title={voice.handsFree ? 'Voice is on: just talk. Click to turn off.' : 'Turn on voice: keeps listening until you turn it off'}
+            aria-label={voice.handsFree ? 'Turn off voice' : 'Turn on voice'}
+            aria-pressed={voice.handsFree}
+            onClick={() => send({ type: 'voice_handsfree', on: !voice.handsFree })}
           >
             <MicIcon />
           </button>
@@ -277,7 +268,8 @@ function ChatIcon() {
 
 function voiceLabel(phase: VoicePhase, handsFree: boolean) {
   switch (phase) {
-    case 'listening': return handsFree ? 'Hands-free: listening…' : 'Listening… tap the mic when done';
+    case 'starting': return 'Starting the microphone… choose Allow if asked';
+    case 'listening': return handsFree ? 'Listening… click the mic to turn off' : 'Listening… press the shortcut again when done';
     case 'hearing': return 'Hearing you…';
     case 'transcribing': return 'Getting your words…';
     case 'speaking': return handsFree ? 'Speaking… talk to interrupt' : 'Speaking…';
@@ -290,14 +282,6 @@ function MicIcon() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-    </svg>
-  );
-}
-
-function WaveIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-      <path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" />
     </svg>
   );
 }

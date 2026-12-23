@@ -81,7 +81,6 @@ textarea::placeholder { color: rgba(244, 243, 255, 0.5); }
 
 /* ---- voice ---- */
 svg { width: 16px; height: 16px; }
-.icon-btn.handsfree.on { opacity: 1; background: rgba(29, 158, 117, 0.35); color: #9FE1CB; }
 
 .voicebar {
   display: flex; align-items: center; gap: 8px; padding: 6px 14px; font-size: 12px;
@@ -102,8 +101,7 @@ svg { width: 16px; height: 16px; }
   flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
   color: inherit; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.06);
 }
-.mic:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
-.mic:disabled { opacity: .4; cursor: default; }
+.mic:hover { background: rgba(255, 255, 255, 0.14); }
 .mic.on { background: #E24B4A; border-color: #F09595; box-shadow: 0 0 0 calc(var(--level, 0) * 10px) rgba(226, 75, 74, 0.35); }
 .mic.busy { animation: pulse 1.2s ease-in-out infinite; }
 

@@ -10,7 +10,8 @@
     "postinstall": "wxt prepare",
     "typecheck": "wxt prepare && tsc --noEmit",
     "fixture": "node test/build-fixture.mjs",
-    "check": "tsx test/voice.check.ts"
+    "check": "tsx test/voice.check.ts",
+    "embed": "node build-embed.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",

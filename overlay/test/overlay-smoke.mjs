@@ -103,7 +103,7 @@ try {
   await send('Read the page, wait for 20 seconds, then change Full name to SHOULD_NOT_APPEAR.');
   await expect.poll(async () => (await state()).agent).not.toBe('idle');
   await page.screenshot({ path: join(output, 'overlay-busy.png') });
-  await page.mouse.click(moved.left + 187, moved.top + 26);
+  await page.mouse.click(moved.left + 221, moved.top + 27);
   await expect.poll(async () => (await state()).agent, { timeout: 10000 }).toBe('idle');
   await expect(page.locator('#name')).toHaveValue('Jamie Rivera');
   await page.screenshot({ path: join(output, 'overlay-stopped.png') });

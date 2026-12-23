@@ -22,7 +22,7 @@ function hasToken(req: IncomingMessage, token: string) {
 // Largest client message: a spoken utterance as base64 WAV; attachments send only metadata.
 const MAX_MESSAGE_BYTES = 4 * 1024 * 1024;
 
-export function createAgentServer(options: { port: number; host?: string; token?: string; model?: ModelGateway; allowAnyOrigin?: boolean; maxConnections?: number }) {
+export function createAgentServer(options: { port: number; host?: string; token?: string; model?: ModelGateway; allowAnyOrigin?: boolean; origins?: string[]; maxConnections?: number }) {
   const maxConnections = options.maxConnections ?? 20;
   const host = options.host ?? '127.0.0.1';
   if (options.token !== undefined && options.token.length < MIN_TOKEN_LENGTH)
@@ -32,7 +32,7 @@ export function createAgentServer(options: { port: number; host?: string; token?
   const server = new WebSocketServer({
     host, port: options.port, maxPayload: MAX_MESSAGE_BYTES,
     verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }) =>
-      (!origin || origin.startsWith('chrome-extension://') || options.allowAnyOrigin === true)
+      (!origin || origin.startsWith('chrome-extension://') || options.allowAnyOrigin === true || options.origins?.includes(origin) === true)
       && (!options.token || hasToken(req, options.token)),
     // Echo only the public protocol name, never the auth entry.
     handleProtocols: protocols => protocols.has(PROTOCOL) ? PROTOCOL : false,

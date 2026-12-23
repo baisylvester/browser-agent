@@ -13,6 +13,8 @@ test('nested network denial is distinguished from authentication rejection witho
   assert.doesNotMatch(providerErrorMessage(error), /secret-value/);
   assert.match(providerErrorMessage({ status: 401 }), /rejected.*credentials/);
   assert.doesNotMatch(providerErrorMessage({ status: 401 }), /network access/);
+  assert.match(providerErrorMessage({ status: 400, message: '400 Your credit balance is too low to access the Anthropic API.' }), /out of credits/);
+  assert.match(providerErrorMessage({ status: 400, message: 'tools: invalid' }), /model or request configuration/);
   const cyclic: { cause?: unknown; code: string } = { code: 'EPERM' }; cyclic.cause = cyclic;
   assert.match(providerErrorMessage(cyclic), /blocked/);
 });

@@ -115,6 +115,19 @@ test('worker restoration cancels approvals belonging to the old server session',
     assert.equal(fixture.state.entries[0].answer, 'cancelled');
   } finally { fixture.socket.close(); }
 });
+test('hands-free that was on resumes after a restart, without a greeting, and survives New chat', async () => {
+  const fixture = await hubFixture({ connected: true, agent: 'idle', files: [], voice: { handsFree: true, phase: 'listening' }, entries: [] });
+  try {
+    await until(() => fixture.runtimeCalls.some(msg => msg.cmd === 'start' && msg.mode === 'continuous'));
+    assert.equal(fixture.speech.length, 0);
+    fixture.port.onMessage.emit({ type: 'reset' });
+    assert.equal(fixture.state.voice.handsFree, true);
+    assert.equal(fixture.runtimeCalls.some(msg => msg.cmd === 'stop'), false);
+    fixture.port.onMessage.emit({ type: 'voice_handsfree', on: false });
+    await until(() => fixture.state.voice.handsFree === false);
+    assert.equal((fixture.store.hubState as any).voice.handsFree, false);
+  } finally { fixture.socket.close(); }
+});
 async function pendingUtterance(fixture: Awaited<ReturnType<typeof hubFixture>>) {
   fixture.port.onMessage.emit({ type: 'voice_handsfree', on: true });
   await until(() => fixture.runtimeCalls.some(msg => msg.cmd === 'start'));

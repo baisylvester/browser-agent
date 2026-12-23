@@ -29,23 +29,29 @@ export type VadEvent = 'speech_start' | 'speech_end' | null;
 export interface VadOptions {
   /** Absolute minimum level counted as voice. */
   minLevel: number;
-  /** Voice must exceed the noise floor by this factor. */
+  /** Voice must exceed the background noise by this factor to start, and by `holdFactor` to go on. */
   floorFactor: number;
+  holdFactor: number;
+  /** Background noise is the quietest moment in this long; speech always has short dips. */
+  floorMs: number;
   startMs: number;
   endMs: number;
   maxMs: number;
 }
 
-const DEFAULTS: VadOptions = { minLevel: 0.012, floorFactor: 3, startMs: 200, endMs: 800, maxMs: 30_000 };
+/** Least level that counts while the agent is speaking. */
+const LOUD_LEVEL = 0.03;
+const DEFAULTS: VadOptions = { minLevel: 0.006, floorFactor: 3, holdFactor: 2, floorMs: 2000, startMs: 200, endMs: 800, maxMs: 30_000 };
 
 /**
- * Energy-based voice activity detector with an adaptive noise floor.
+ * Energy-based voice activity detector that measures level against recent background noise,
+ * so quiet voices are heard and steady noise neither starts nor prolongs an utterance.
  * While the agent is speaking (`loud` = true) it needs louder, longer speech to trigger,
  * so the speaker output is less likely to interrupt itself.
  */
 export class Vad {
   private opts: VadOptions;
-  private floor = 0.005;
+  private recent: number[] = [];
   private voicedMs = 0;
   private silentMs = 0;
   private speechMs = 0;
@@ -57,13 +63,14 @@ export class Vad {
 
   push(level: number, frameMs: number, loud = false): VadEvent {
     const o = this.opts;
-    const threshold = Math.max(o.minLevel, this.floor * o.floorFactor) * (loud ? 2.5 : 1);
+    this.recent.push(level);
+    while (this.recent.length * frameMs > o.floorMs) this.recent.shift();
+    const floor = Math.min(...this.recent);
+    let threshold = Math.max(o.minLevel, floor * (this.inSpeech ? o.holdFactor : o.floorFactor));
+    if (loud) threshold = Math.max(LOUD_LEVEL, threshold * 2.5);
     const voiced = level > threshold;
 
     if (!this.inSpeech) {
-      // Track background noise only outside speech, rising slowly so speech is not absorbed.
-      const rate = level < this.floor ? 0.2 : 0.02;
-      this.floor += (level - this.floor) * rate;
       this.voicedMs = voiced ? this.voicedMs + frameMs : 0;
       if (this.voicedMs >= (loud ? o.startMs * 2 : o.startMs)) {
         this.inSpeech = true;

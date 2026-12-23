@@ -6,6 +6,8 @@ const PORT = Number(process.env.PORT ?? 8787);
 const wss = createAgentServer({
   port: PORT, host: process.env.HOST || undefined, token: process.env.AGENT_TOKEN || undefined,
   allowAnyOrigin: process.env.ALLOW_ANY_ORIGIN === '1',
+  // Web pages allowed to load the in-page agent (extension/embed), e.g. http://localhost:3000.
+  origins: process.env.ALLOWED_ORIGINS?.split(',').map(o => o.trim()).filter(Boolean),
 });
 
 wss.on('listening', () => console.log(`Browser Agent server on ws://localhost:${PORT}`));

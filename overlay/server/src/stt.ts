@@ -16,10 +16,10 @@ export async function transcribe(audio: Buffer, mime: string): Promise<string> {
   if (!sttConfigured()) {
     throw new Error('Voice input is not set up: add STT_API_KEY (and STT_BASE_URL / STT_MODEL if not OpenAI) to server/.env.');
   }
-  const base = (process.env.STT_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const base = (process.env.STT_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
   const form = new FormData();
   form.append('file', new Blob([new Uint8Array(audio)], { type: mime }), mime.includes('wav') ? 'speech.wav' : 'speech.webm');
-  form.append('model', process.env.STT_MODEL ?? 'whisper-1');
+  form.append('model', process.env.STT_MODEL || 'whisper-1');
   form.append('response_format', 'json');
   if (process.env.STT_LANGUAGE) form.append('language', process.env.STT_LANGUAGE);
 

@@ -14,6 +14,23 @@ const MAX_RESULT_CHARS = 30_000;
 export const MAX_USER_TEXT = 20_000;
 const MAX_TRANSCRIPTIONS = 2;
 
+/** The agent's model request; doctor.ts sends the same shape so it catches request errors too. */
+export function agentRequest(messages: Anthropic.Beta.BetaMessageParam[]) {
+  return {
+    model: MODEL,
+    max_tokens: 16000,
+    system: SYSTEM_PROMPT,
+    tools: TOOLS,
+    messages,
+    thinking: { type: 'adaptive' as const },
+    output_config: { effort: 'medium' as const },
+    cache_control: { type: 'ephemeral' as const },
+    // On a safety decline, the API retries on a fallback model inside the same call.
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default' as const,
+  };
+}
+
 let client: Anthropic | undefined;
 export interface ModelGateway {
   create(request: any, options: { signal: AbortSignal }): PromiseLike<Anthropic.Beta.BetaMessage>;
@@ -130,22 +147,7 @@ export class Session {
       for (let step = 0; step < MAX_STEPS && !this.stopped; step++) {
         this.send({ type: 'status', state: 'thinking' });
         this.abort = new AbortController();
-        const response = await this.model.create(
-          {
-            model: MODEL,
-            max_tokens: 16000,
-            system: SYSTEM_PROMPT,
-            tools: TOOLS,
-            messages: this.messages,
-            thinking: { type: 'adaptive' },
-            output_config: { effort: 'medium' },
-            cache_control: { type: 'ephemeral' },
-            // On a safety decline, the API retries on a fallback model inside the same call.
-            betas: ['server-side-fallback-2026-07-01'],
-            fallbacks: 'default',
-          },
-          { signal: this.abort.signal },
-        );
+        const response = await this.model.create(agentRequest(this.messages), { signal: this.abort.signal });
         if (this.stopped) break;
         // Append the full content unchanged: thinking blocks must be passed back as-is.
         this.messages.push({ role: 'assistant', content: response.content });

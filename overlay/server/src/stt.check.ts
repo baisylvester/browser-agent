@@ -34,5 +34,10 @@ assert.match(seen.body!, /name="model"\r\n\r\nwhisper-large-v3-turbo/);
 assert.match(seen.body!, /name="language"\r\n\r\nen/);
 assert.match(seen.body!, /RIFF\.\.\.\.WAVEfake/);
 
+// A blank line copied from .env.example means "use the default".
+process.env.STT_MODEL = '';
+await transcribe(Buffer.from('RIFF....WAVEfake'), 'audio/wav');
+assert.match(seen.body!, /name="model"\r\n\r\nwhisper-1/);
+
 server.close();
 console.log('speech-to-text request: ok');

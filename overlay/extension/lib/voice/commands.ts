@@ -11,10 +11,10 @@ export type VoiceAction =
 const YES = new Set(['yes', 'yeah', 'yep', 'yes please', 'approve', 'approved', 'go ahead', 'do it', 'confirm', 'yes go ahead', 'yes do it', 'ok go ahead', 'okay go ahead']);
 const NO = new Set(['no', 'nope', 'reject', 'dont', 'do not', 'no dont', 'cancel', 'dont do it', 'no thanks']);
 const STOP = new Set(['stop', 'cancel', 'wait', 'hold on', 'pause', 'stop that', 'never mind', 'nevermind', 'stop stop']);
-const EXIT = new Set(['stop listening', 'exit hands free', 'end hands free', 'turn off hands free', 'turn off voice', 'goodbye']);
+const EXIT = new Set(['stop listening', 'exit hands free', 'end hands free', 'turn off hands free', 'turn off voice']);
 
 // Speech-to-text models often "hear" these in silence or noise.
-const NOISE = new Set(['', 'um', 'uh', 'hmm', 'mm', 'ah', 'you', 'thank you', 'thanks for watching', 'bye']);
+const NOISE = new Set(['', 'um', 'uh', 'hmm', 'mm', 'ah', 'you', 'thank you', 'thanks for watching', 'bye', 'goodbye']);
 
 export function normalize(text: string): string {
   return text

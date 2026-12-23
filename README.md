@@ -13,6 +13,8 @@ npm run build
 npm run dev:server
 ```
 
+It supports voice (including free local speech-to-text) and can also be [embedded in your own site](overlay/README.md#embed-it-in-your-own-site). [Maturity](overlay/README.md#maturity) lists what has been tested and what has not.
+
 Load `overlay/extension/.output/chrome-mv3` as an unpacked Chrome extension, then open a website and click its toolbar button. See the [overlay setup and verification](overlay/README.md) for details.
 
 The side-panel application below remains a separate implementation, with its own dependencies, backend (port 4317) and optional screenshot vision. The overlay uses port 8787 and DOM tools.

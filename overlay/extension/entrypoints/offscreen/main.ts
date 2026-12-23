@@ -29,7 +29,11 @@ chrome.runtime.onMessage.addListener((msg: ToOffscreen) => {
   if (msg?.target !== 'offscreen') return;
   switch (msg.cmd) {
     case 'start': void start(msg.mode, msg.captureId); break;
-    case 'finish': current ? finishUtterance() : stop('stopped'); break;
+    case 'finish':
+      // The user says they are done: send the recording even if detection missed a faint voice.
+      if (mode === 'once') current ??= preRoll;
+      current ? finishUtterance() : stop('stopped');
+      break;
     case 'stop': stop('stopped'); break;
     case 'tts': ttsSpeaking = msg.speaking; break;
   }
@@ -42,8 +46,7 @@ async function start(m: CaptureMode, id: string) {
   current = null;
   preRoll = [];
   clearTimeout(noSpeechTimer);
-  if (m === 'once') noSpeechTimer = setTimeout(() => !current && stop('no_speech'), NO_SPEECH_TIMEOUT_MS);
-  if (stream) { emit({ source: 'offscreen', event: 'listening' }); return; }
+  if (stream) { listening(); return; }
 
   try {
     const acquired = await navigator.mediaDevices.getUserMedia({
@@ -67,6 +70,12 @@ async function start(m: CaptureMode, id: string) {
   processor.onaudioprocess = (e) => { if (version === generation) onFrame(e.inputBuffer.getChannelData(0), audioContext.sampleRate); };
   source.connect(processor);
   processor.connect(ctx.destination); // required for onaudioprocess to fire; output stays silent
+  listening();
+}
+
+function listening() {
+  // Counted from here, not from the tap: answering the permission prompt can take longer than the timeout.
+  if (mode === 'once') noSpeechTimer = setTimeout(() => !current && stop('no_speech'), NO_SPEECH_TIMEOUT_MS);
   emit({ source: 'offscreen', event: 'listening' });
 }
 
@@ -83,16 +92,17 @@ function onFrame(input: Float32Array, rate: number) {
   }
 
   const event = vad.push(level, frameMs, ttsSpeaking);
+  const keep = Math.floor(PRE_ROLL_MS / frameMs);
   if (event === 'speech_start') {
     clearTimeout(noSpeechTimer);
-    current = [...preRoll, frame];
+    current = [...preRoll.slice(-keep), frame];
     preRoll = [];
     emit({ source: 'offscreen', event: 'speech_start' });
   } else if (current) {
     current.push(frame);
   } else {
     preRoll.push(frame);
-    while (preRoll.length * frameMs > PRE_ROLL_MS) preRoll.shift();
+    if (mode !== 'once') while (preRoll.length > keep) preRoll.shift(); // tap-to-talk is short; see 'finish'
   }
   if (event === 'speech_end') finishUtterance();
 }

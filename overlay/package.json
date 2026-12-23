@@ -12,7 +12,8 @@
     "build": "npm run build -w extension",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w extension",
     "test:integration": "node --import tsx --test test/*.test.ts",
-    "test:overlay": "node test/overlay-smoke.mjs"
+    "test:overlay": "node test/overlay-smoke.mjs",
+    "test:embed-voice": "node --import tsx test/embed-voice-smoke.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0"

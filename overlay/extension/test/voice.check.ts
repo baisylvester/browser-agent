@@ -21,6 +21,10 @@ const events = run([...quiet, ...speech, ...quiet]);
 assert.deepEqual(events.map((e) => e!.split('@')[0]), ['speech_start', 'speech_end']);
 assert.ok(Number(events[0]!.split('@')[1]) <= 23, 'detects speech within ~250 ms');
 assert.deepEqual(run([...quiet, 0.08, ...quiet]), [], 'a single click is not speech');
+assert.equal(run([...quiet, ...Array(12).fill(0.012), ...quiet]).length, 2, 'a quiet voice is heard');
+assert.deepEqual(run(Array(60).fill(0.03)), [], 'steady background noise is not speech');
+const noisy = run([...Array(20).fill(0.03), 0.12, 0.15, 0.13, 0.04, 0.12, 0.14, 0.13, ...Array(12).fill(0.03)]);
+assert.deepEqual(noisy.map((e) => e!.split('@')[0]), ['speech_start', 'speech_end'], 'speech over noise starts and ends');
 // While the agent is speaking, its own moderate output must not trigger barge-in…
 assert.deepEqual(run([...quiet, ...Array(12).fill(0.03), ...quiet], true), [], 'quiet speaker echo ignored');
 // …but the user talking clearly louder does.
@@ -50,6 +54,7 @@ assert.deepEqual(routeTranscript('yes', idle), { kind: 'message', text: 'yes' },
 assert.deepEqual(routeTranscript('Stop!', { pendingConfirm: false, busy: true }), { kind: 'stop' });
 assert.deepEqual(routeTranscript('stop', idle), { kind: 'ignore' });
 assert.deepEqual(routeTranscript('Thank you.', idle), { kind: 'ignore' }, 'common silence hallucination');
+assert.deepEqual(routeTranscript('Goodbye.', idle), { kind: 'ignore' }, 'noise must not turn hands-free off');
 assert.deepEqual(routeTranscript('Stop listening', idle), { kind: 'exit_handsfree' });
 assert.equal(routeTranscript('Open the pricing page', idle).kind, 'message');
 

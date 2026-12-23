@@ -11,6 +11,11 @@ if errorlevel 1 goto missingnode
 echo Checking the AI connection before starting the server...
 call npm run doctor -w server
 if errorlevel 1 goto failed
+if exist "stt\.venv\Scripts\python.exe" (
+  echo Starting local speech-to-text in a minimized window...
+  start "Browser Agent speech-to-text" /min "stt\.venv\Scripts\python.exe" "stt\server.py"
+  set "STT_BASE_URL=http://127.0.0.1:8788/v1"
+)
 echo.
 echo Keep this window open while using Browser Agent.
 echo In Chrome, return to your website and press Reconnect in the overlay.

@@ -90,7 +90,6 @@ What that means here: **Cloud Run bills every second a WebSocket is open**, and 
 ## Not done yet
 
 - Nothing has been deployed to Render or Cloud Run; neither path has been run end to end.
-- The security fixes (`overlay/server/src/app.ts`, `session.ts`), their tests, `SECURITY-CHECK.md`, `render.yaml`, this file and the Cloud Run script changes are not committed yet.
 
 ## Sources
 

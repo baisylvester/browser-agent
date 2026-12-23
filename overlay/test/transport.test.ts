@@ -84,6 +84,17 @@ test('real WebSocket server rejects foreign website origins', async () => {
   finally { socket.terminate(); await new Promise<void>(done => server.close(() => done())); }
 });
 
+test('an allow-listed website origin connects; others stay refused', async () => {
+  const server = createAgentServer({ port: 0, origins: ['http://localhost:3000'] }); await once(server, 'listening');
+  const url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const ok = new WebSocket(url, { origin: 'http://localhost:3000' });
+  const bad = new WebSocket(url, { origin: 'http://localhost:3001' });
+  try {
+    await once(ok, 'open');
+    await assert.rejects(once(bad, 'open'), /Unexpected server response: 40[13]/);
+  } finally { ok.terminate(); bad.terminate(); await new Promise<void>(done => server.close(() => done())); }
+});
+
 test('the server caps simultaneous connections and oversized messages', async () => {
   const server = createAgentServer({ port: 0, maxConnections: 1, model: { async create() { throw new Error('not called'); } } });
   await once(server, 'listening');
