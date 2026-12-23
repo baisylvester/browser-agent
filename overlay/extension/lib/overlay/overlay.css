@@ -34,6 +34,20 @@
 /* Fades further when you are looking at the page, solid again on hover or while typing. */
 .panel:not(:hover):not(:focus-within) { opacity: 0.72; }
 
+/* Touch screens never hover: keep the chat readable and the buttons big enough for a finger. */
+@media (hover: none) and (pointer: coarse) {
+  .panel.glass { background: rgba(22, 20, 40, 0.92); }
+  .panel:not(:hover):not(:focus-within) { opacity: 1; }
+  .layer { font-size: 15px; }
+  .panel header { cursor: default; touch-action: none; }
+  .panel .icon-btn { width: 40px; height: 40px; font-size: 18px; }
+  .panel .attachment .icon-btn { width: 32px; height: 32px; }
+  .panel .btn { min-height: 40px; }
+  .panel .mic { width: 40px; height: 40px; }
+  .panel textarea { font-size: 16px; field-sizing: content; } /* iOS zooms into smaller fields; grows with the message */
+  .log { overscroll-behavior: contain; }
+}
+
 header {
   display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; cursor: grab; user-select: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);

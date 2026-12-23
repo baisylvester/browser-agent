@@ -30,6 +30,7 @@ beforeEach(() => {
     document, location: { href: 'https://example.com/apply', origin: 'https://example.com' }, innerWidth: 1000, innerHeight: 800,
     getComputedStyle: () => ({ visibility: 'visible', display: 'block', opacity: '1' }),
     HTMLInputElement: FakeInput, HTMLTextAreaElement: FakeTextArea, HTMLSelectElement: FakeSelect, HTMLAnchorElement: FakeAnchor,
+    CSSStyleSheet: class { replaceSync() {} },
     DataTransfer: class { files: File[] = []; items = { add: (file: File) => this.files.push(file) }; },
   };
   for (const [name, value] of Object.entries(values)) { descriptors.set(name, Object.getOwnPropertyDescriptor(globalThis, name)); Object.defineProperty(globalThis, name, { configurable: true, value }); }

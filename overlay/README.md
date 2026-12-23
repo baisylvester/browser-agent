@@ -69,6 +69,8 @@ A working local MVP for one person, not a production service. Results are in [th
 | Voice on/off, reload, blocked microphone | Tested automatically | Chromium with a simulated microphone and a stand-in speech service |
 | Local Whisper speech-to-text | Tested once | Synthesized speech; accuracy with real voices not measured |
 | Embedding in a site | Tested automatically | Chromium under a strict page CSP |
+| Embedded overlay on an Android phone | Tested on one device | Android 16, Chrome: tasks, Stop, approvals, voice, reconnecting |
+| iPhone, app webviews | Not tested | |
 | Real microphone, speakers, talking over the agent | Manual check needed | Depends on the room and hardware |
 | Cloud hosting (Render, Cloud Run) | Not run end to end | Configuration and guide only |
 | Several users, accounts, frames, several tabs, screenshots | Not built | See "Not in the MVP yet" |
@@ -79,6 +81,19 @@ A working local MVP for one person, not a production service. Results are in [th
 - Drag it by its header. **–** retracts it to a small orb in the corner (it pulses while the agent works and turns amber when it needs your approval). **×** hides it, and the toolbar button or Alt+Shift+A brings it back. Position and state carry across tabs.
 - It sits in a closed shadow root, so site CSS can't restyle it and the agent's `read_page` never sees it.
 - The transcript lives in the background worker, so the chat survives page loads, including the ones the agent triggers. When an approval is needed, the chat opens by itself.
+
+## On a phone
+
+The in-page overlay (`extension/embed`) works in a phone browser; the extension does not. On a narrow touch screen the chat becomes a sheet at the bottom that moves above the keyboard. Checked on Android 16 with Chrome; iPhone and app webviews are untested.
+
+To try a site running on this computer from an Android phone with USB or wireless debugging on, map the ports, then open `http://localhost:3000` on the phone (use your site's port):
+
+```powershell
+adb reverse tcp:3000 tcp:3000
+adb reverse tcp:8787 tcp:8787
+```
+
+The phone then treats the site as `localhost`, so the microphone works without HTTPS. Use without a cable or debugging needs a hosted server over `wss://` and sign-in per user: a token placed in a web page is visible to everyone who opens it.
 
 ## Voice
 

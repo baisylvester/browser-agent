@@ -308,11 +308,17 @@ function overlayRoot(): ShadowRoot {
   const host = document.createElement('browser-agent-overlay');
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
   shadow = host.attachShadow({ mode: 'closed' });
-  shadow.innerHTML = `<style>
+  // A constructed sheet, not a <style> element, so a page CSP without 'unsafe-inline' cannot block it.
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`
     .box{position:fixed;border:2px solid #7F77DD;border-radius:6px;background:rgba(127,119,221,.12);transition:all .15s}
     .pill{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#26215C;color:#fff;
       font:13px system-ui;padding:6px 12px;border-radius:999px}
-  </style><div class="box" hidden></div><div class="pill" hidden>Agent is working · press Esc to stop</div>`;
+    /* Phones: no Esc key, and the chat covers the bottom. */
+    @media (pointer:coarse){.pill{bottom:auto;top:8px}.esc{display:none}}
+  `);
+  shadow.adoptedStyleSheets = [sheet];
+  shadow.innerHTML = '<div class="box" hidden></div><div class="pill" hidden>Agent is working<span class="esc"> · press Esc to stop</span></div>';
   document.documentElement.append(host);
   return shadow;
 }

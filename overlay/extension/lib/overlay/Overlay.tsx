@@ -3,12 +3,21 @@ import type { AgentState } from '../../../shared/protocol';
 import type { VoicePhase } from '../voice/controller';
 import { MAX_FILE_BYTES } from '../../../shared/files';
 import {
-  DEFAULT_PREFS, OVERLAY_PORT, PREFS_KEY, readPrefs, writePrefs,
+  DEFAULT_PREFS, EMBED_ID, OVERLAY_PORT, PREFS_KEY, readPrefs, writePrefs,
   type HubState, type HubToOverlay, type OverlayPrefs, type OverlayToHub,
 } from '../messages';
 
 const PANEL_WIDTH = 360;
 const MARGIN = 8;
+/** Touch screens this narrow get a bottom sheet instead of a floating panel. */
+const SHEET_WIDTH = 600;
+
+/** The part of the page on screen: smaller than innerHeight with a phone keyboard open or a page wider than the screen. */
+function visibleArea() {
+  const v = window.visualViewport;
+  const area = v ? { left: v.offsetLeft, top: v.offsetTop, width: v.width, height: v.height } : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+  return { ...area, sheet: matchMedia('(pointer: coarse)').matches && area.width <= SHEET_WIDTH };
+}
 
 export function Overlay() {
   const [prefs, setPrefs] = useState<OverlayPrefs>(DEFAULT_PREFS);
@@ -17,7 +26,7 @@ export function Overlay() {
   const [level, setLevel] = useState(0);
   const [draft, setDraft] = useState('');
   const [drag, setDrag] = useState<{ left: number; top: number } | null>(null);
-  const [viewport, setViewport] = useState(() => ({ width: innerWidth, height: innerHeight }));
+  const [viewport, setViewport] = useState(visibleArea);
   const port = useRef<chrome.runtime.Port | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const logEnd = useRef<HTMLDivElement>(null);
@@ -27,9 +36,18 @@ export function Overlay() {
   // Reflow a dragged panel when its tab moves to a smaller window. Otherwise its
   // saved top/left can put the composer outside the viewport while idle.
   useEffect(() => {
-    const resize = () => setViewport({ width: innerWidth, height: innerHeight });
+    const resize = () => {
+      if ((window.visualViewport?.scale ?? 1) > 1.05) return; // pinch-zoomed: leave the panel where it is
+      setViewport(visibleArea());
+    };
     addEventListener('resize', resize);
-    return () => removeEventListener('resize', resize);
+    window.visualViewport?.addEventListener('resize', resize);
+    window.visualViewport?.addEventListener('scroll', resize);
+    return () => {
+      removeEventListener('resize', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
+      window.visualViewport?.removeEventListener('scroll', resize);
+    };
   }, []);
 
   // Look and position are shared by all tabs.
@@ -70,8 +88,8 @@ export function Overlay() {
   }, [pending]);
 
   // Braces matter: scrollIntoView returns a Promise in newer Chrome, and React would call it as a cleanup.
-  useEffect(() => { void logEnd.current?.scrollIntoView({ block: 'end' }); }, [hub.entries.length, prefs.collapsed]);
-  useEffect(() => { if (prefs.visible && !prefs.collapsed) input.current?.focus({ preventScroll: true }); }, [prefs.visible, prefs.collapsed]);
+  useEffect(() => { void logEnd.current?.scrollIntoView({ block: 'end' }); }, [hub.entries.length, prefs.collapsed, viewport.height, hub.voice.phase === 'off']);
+  useEffect(() => { if (prefs.visible && !prefs.collapsed && !viewport.sheet) input.current?.focus({ preventScroll: true }); }, [prefs.visible, prefs.collapsed]);
 
   if (!prefs.visible) return null;
 
@@ -89,7 +107,7 @@ export function Overlay() {
       <div className="layer" onKeyDown={isolate}>
         <button
           className={`orb glass ${busy ? 'busy' : ''} ${pending ? 'attention' : ''} ${micActive ? 'mic-on' : ''}`}
-          style={ring}
+          style={viewport.sheet ? { ...ring, right: 'auto', bottom: 'auto', left: viewport.left + viewport.width - 68, top: viewport.top + viewport.height - 72 } : ring}
           title={`Browser Agent: ${statusLabel(hub)} (click to open)`}
           aria-label="Open Browser Agent chat"
           onClick={() => writePrefs({ collapsed: false })}
@@ -102,9 +120,14 @@ export function Overlay() {
   }
 
   const pos = drag ?? clampPosition(prefs, viewport.width, viewport.height);
+  // Leave some of the page in view, except while the keyboard already takes that space.
+  const sheetHeight = Math.min(viewport.height - MARGIN * 2, Math.max(340, viewport.height * 0.6));
+  const place: CSSProperties = viewport.sheet
+    ? { left: viewport.left + MARGIN, width: viewport.width - MARGIN * 2, top: viewport.top + viewport.height - sheetHeight - MARGIN, height: sheetHeight }
+    : pos ? { left: pos.left, top: pos.top } : { right: 20, bottom: 20 };
 
   function startDrag(e: ReactPointerEvent<HTMLElement>) {
-    if ((e.target as HTMLElement).closest('button') || !panel.current) return;
+    if (viewport.sheet || (e.target as HTMLElement).closest('button') || !panel.current) return;
     const rect = panel.current.getBoundingClientRect();
     const dx = e.clientX - rect.left;
     const dy = e.clientY - rect.top;
@@ -133,6 +156,7 @@ export function Overlay() {
     if (!text || busy || !hub.connected) return;
     send({ type: 'user_message', text });
     setDraft('');
+    if (viewport.sheet) input.current?.blur(); // closes the keyboard so the reply is visible
   }
   async function attachFiles(files: FileList | null) {
     setAttachmentError('');
@@ -156,7 +180,7 @@ export function Overlay() {
         className="panel glass"
         role="dialog"
         aria-label="Browser Agent chat"
-        style={pos ? { left: pos.left, top: pos.top } : { right: 20, bottom: 20 }}
+        style={place}
       >
         <header onPointerDown={startDrag}>
           <span className={`dot ${hub.connected ? 'on' : ''}`} />
@@ -166,7 +190,8 @@ export function Overlay() {
           {busy && <button className="btn danger" onClick={() => send({ type: 'stop' })}>Stop</button>}
           <button className="icon-btn" title="New chat" aria-label="New chat" onClick={() => send({ type: 'reset' })}>↺</button>
           <button className="icon-btn" title="Retract" aria-label="Retract chat" onClick={() => writePrefs({ collapsed: true })}>–</button>
-          <button className="icon-btn" title="Hide (toolbar button or Alt+Shift+A brings it back)" aria-label="Hide chat" onClick={() => writePrefs({ visible: false })}>×</button>
+          {/* In-page build: no toolbar button to bring it back, so no Hide. */}
+          {chrome.runtime.id !== EMBED_ID && <button className="icon-btn" title="Hide (toolbar button or Alt+Shift+A brings it back)" aria-label="Hide chat" onClick={() => writePrefs({ visible: false })}>×</button>}
         </header>
 
         {(voice.phase !== 'off' || voice.error) && (
@@ -217,7 +242,7 @@ export function Overlay() {
             ref={input}
             rows={1}
             value={draft}
-            placeholder={hub.connected ? 'Ask or give a task…' : 'Agent server is offline'}
+            placeholder={viewport.sheet ? (hub.connected ? 'Message…' : 'Offline') : hub.connected ? 'Ask or give a task…' : 'Agent server is offline'}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
           />
@@ -269,7 +294,7 @@ function ChatIcon() {
 function voiceLabel(phase: VoicePhase, handsFree: boolean) {
   switch (phase) {
     case 'starting': return 'Starting the microphone… choose Allow if asked';
-    case 'listening': return handsFree ? 'Listening… click the mic to turn off' : 'Listening… press the shortcut again when done';
+    case 'listening': return handsFree ? 'Listening… tap the mic to turn off' : 'Listening… press the shortcut again when done';
     case 'hearing': return 'Hearing you…';
     case 'transcribing': return 'Getting your words…';
     case 'speaking': return handsFree ? 'Speaking… talk to interrupt' : 'Speaking…';

@@ -14,6 +14,8 @@ Checked on Windows with Node.js 26.13.0:
 - Root side-panel application, unchanged: type checks, build and 66 tests passed; 33 PostgreSQL tests skipped without a database. Its browser tests were not rerun.
 - `npm audit --omit=dev`: 0 vulnerabilities. The full audit reports 5 high findings in the extension build tools, with no fix available; see [the security check](../overlay/SECURITY-CHECK.md).
 
+Phone support was added the same day and checked on an Android 16 phone in Chrome, with the overlay embedded in a test site and live Claude: a multi-step task, Stop, rejecting an approval, reconnecting after a dropped connection, and voice using a recorded sentence with the reply spoken by the phone. `npm run test:embed-voice` now also checks the phone layout. iPhone and app webviews were not tested.
+
 Not checked: a real microphone and speakers, talking over the agent, the native toolbar button and shortcuts, the Windows launcher, and cloud deployment.
 
 ## 2026-12-18: first release

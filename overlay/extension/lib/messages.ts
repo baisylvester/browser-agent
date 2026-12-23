@@ -39,6 +39,8 @@ export type HubToOverlay =
   | { type: 'level'; value: number };
 
 export const OVERLAY_PORT = 'overlay';
+/** chrome.runtime.id in the in-page build (extension/embed). */
+export const EMBED_ID = 'browser-agent-embed';
 
 // ---- overlay look, shared by every tab through chrome.storage.local ----
 export interface OverlayPrefs {

@@ -51,16 +51,16 @@ const site = createServer((req, res) => {
   const js = req.url === '/browser-agent.js';
   res.setHeader('content-type', js ? 'text/javascript' : 'text/html');
   res.setHeader('content-security-policy', `default-src 'self'; style-src 'self'; connect-src 'self' ws://localhost:${agentPort}; frame-ancestors 'none'`);
-  res.end(js ? readFileSync(bundle) : '<!doctype html><title>Offices</title><h1>Offices</h1><script type="module" src="/browser-agent.js"></script>');
+  res.end(js ? readFileSync(bundle) : '<!doctype html><meta name="viewport" content="width=device-width"><title>Offices</title><h1>Offices</h1>' + (req.url === '/wide' ? '<table width="600"><tr><td>Wide</table>' : '') + '<script type="module" src="/browser-agent.js"></script>');
 });
 const origin = `http://localhost:${await listen(site)}`;
 const agent = createAgentServer({ port: 0, model, origins: [origin] });
 await once(agent, 'listening');
 agentPort = agent.address().port;
 
-async function open(launchArgs, mic = wav) {
+async function open(launchArgs, mic = wav, device = {}) {
   const browser = await chromium.launch({ channel: 'chromium', args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${mic}`, ...launchArgs] });
-  const page = await browser.newPage();
+  const page = await browser.newPage(device);
   await page.addInitScript((url) => {
     // Let the test see into the overlay, and record speech instead of playing it.
     const attach = Element.prototype.attachShadow;
@@ -77,6 +77,21 @@ async function open(launchArgs, mic = wav) {
 }
 
 try {
+  const phone = await open([], silent, { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  // A page wider than the screen moves position:fixed elements out of view unless they follow the visible area.
+  await phone.page.goto(`${origin}/wide`);
+  const onScreen = (selector) => expect.poll(() => phone.page.evaluate((s) => {
+    const el = document.querySelector('browser-agent-ui').shadowRoot.querySelector(s);
+    const r = el?.getBoundingClientRect(), v = visualViewport;
+    return Boolean(r) && r.left >= v.offsetLeft && r.top >= v.offsetTop && r.right <= v.offsetLeft + v.width && r.bottom <= v.offsetTop + v.height && getComputedStyle(el).opacity === '1';
+  }, selector)).toBe(true);
+  await onScreen('.panel');
+  await expect(phone.page.getByLabel('Hide chat')).toHaveCount(0); // nothing could bring it back
+  await phone.page.getByLabel('Retract chat').tap();
+  await onScreen('.orb');
+  console.log('phone: panel and button stay on screen on a wide page');
+  await phone.browser.close();
+
   const { browser, page } = await open(['--use-fake-ui-for-media-stream']);
   await page.getByLabel('Turn on voice').click();
   await expect(page.getByText('How many offices are listed?')).toBeVisible({ timeout: 15_000 });

@@ -2,7 +2,7 @@
 // A small `chrome` shim lets the unchanged hub, overlay and page runtime run in the page itself.
 // The extension's offscreen recorder runs in the page too, so the site itself asks for the microphone.
 // shortcut: `navigate` reloads the page, which ends the running task; use the extension for multi-page tasks.
-import type { PageOp, PageRequest } from '../lib/messages';
+import { EMBED_ID as ID, type PageOp, type PageRequest } from '../lib/messages';
 import * as runtime from '../lib/page-runtime';
 
 const ops: Record<PageOp, (args: any) => unknown> = {
@@ -44,7 +44,6 @@ function area(store: Storage, name: string) {
   };
 }
 
-const ID = 'browser-agent-embed';
 let hub: { attach(port: unknown): void; stop(): void } | undefined;
 
 /** Two linked ends of a runtime port: the overlay keeps one, the hub gets the other. */
@@ -92,22 +91,26 @@ function portPair(name: string) {
   scripting: { executeScript: async () => [] },
   tts: {
     speak(text: string, opts: { rate?: number; onEvent?: (e: { type: string }) => void }) {
+      // Android's WebView has no speech synthesis; the reply still shows in the chat.
+      if (!('speechSynthesis' in window)) { queueMicrotask(() => opts.onEvent?.({ type: 'end' })); return; }
       const u = new SpeechSynthesisUtterance(text);
       u.rate = opts.rate ?? 1;
       u.onend = () => opts.onEvent?.({ type: 'end' });
       u.onerror = () => opts.onEvent?.({ type: 'error' });
       speechSynthesis.speak(u);
     },
-    stop: () => speechSynthesis.cancel(),
+    stop: () => window.speechSynthesis?.cancel(),
   },
 };
 
 // After the shim exists: these modules touch `chrome` when they load or construct.
-const [{ AgentHub }, { mountOverlay }, { writePrefs }] = await Promise.all([
+const [{ AgentHub }, { mountOverlay }, { readPrefs, writePrefs }] = await Promise.all([
   import('../lib/hub'), import('../lib/overlay/mount'), import('../lib/messages'),
   import('../entrypoints/offscreen/main'),
 ]);
 hub = new AgentHub() as any;
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.isTrusted) { runtime.revoke(); hub?.stop(); } }, true);
-if (!localStorage.getItem('browserAgent.overlayPrefs')) await writePrefs({ visible: true, collapsed: true });
+if (!(await readPrefs()).visible) await writePrefs({ visible: true, collapsed: true });
 mountOverlay();
+// Phones close the connection while the browser is in the background; pick it up again on return.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void (hub as any).connect(); });
